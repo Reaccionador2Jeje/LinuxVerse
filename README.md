@@ -19,11 +19,46 @@ LinuxVerse is in early development. The Core includes a local environment regist
 - **Verse Registry** — local metadata registry.
 - **Providers** — adapters for external execution backends.
 
-## Requirements
+## Install the CLI
 
-- Go 1.23 or newer
+LinuxVerse CLI is distributed as a Go-installable command. Install Go 1.23 or newer, then run:
 
-## Build
+```sh
+go install github.com/Reaccionador2Jeje/LinuxVerse/cmd/linuxverse@latest
+```
+
+This installs the `linuxverse` executable into Go's binary directory.
+
+### Add Go's binary directory to PATH
+
+On Linux:
+
+```sh
+export PATH="$(go env GOPATH)/bin:$PATH"
+```
+
+Add that line to your shell profile (for example, `~/.profile` or `~/.bashrc`) to keep it after restarting the terminal.
+
+On macOS, use the same command in your shell profile.
+
+On Windows PowerShell, find the Go binary directory with:
+
+```powershell
+go env GOPATH
+```
+
+Add the returned `bin` directory to your user PATH through Windows Environment Variables, then reopen PowerShell.
+
+Verify the installation:
+
+```sh
+linuxverse version
+linuxverse help
+```
+
+## Build from source
+
+Requirements: Go 1.23 or newer.
 
 ```sh
 go build -o bin/linuxverse ./cmd/linuxverse
@@ -47,7 +82,7 @@ linuxverse home --addr 127.0.0.1:9000
 
 Home currently lets you view and register environment references through a graphical interface. The registry is shared with the CLI. Registering an environment stores metadata only; it does not create, start, stop, or modify a machine.
 
-## CLI
+## CLI commands
 
 ```sh
 linuxverse version
@@ -55,6 +90,7 @@ linuxverse help
 linuxverse env list
 linuxverse env add --name dev --provider incus --reference my-container
 linuxverse env inspect dev
+linuxverse home
 ```
 
 ## Registry location
@@ -63,8 +99,6 @@ linuxverse env inspect dev
 - Other platforms: the equivalent user config directory returned by Go's `os.UserConfigDir`.
 
 ## Development
-
-Run checks with:
 
 ```sh
 gofmt -w ./cmd ./internal
