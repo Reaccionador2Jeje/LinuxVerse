@@ -12,6 +12,8 @@ import (
 )
 
 // Environment is a registered reference to an environment owned by a provider.
+var ErrAlreadyExists = errors.New("environment already exists")
+
 type Environment struct {
 	ID        string            `json:"id"`
 	Name      string            `json:"name"`
@@ -58,7 +60,7 @@ func (s *Store) Add(env Environment) error {
 	if err != nil { return err }
 	for _, existing := range environments {
 		if strings.EqualFold(existing.Name, env.Name) {
-			return fmt.Errorf("an environment named %q is already registered", env.Name)
+			return fmt.Errorf("%w: %q", ErrAlreadyExists, env.Name)
 		}
 	}
 	if env.ID == "" { env.ID = slug(env.Name) }
