@@ -99,7 +99,7 @@ linuxverse env discover --provider incus
 linuxverse env discover --provider opennebula
 ```
 
-Discovery does not create, start, stop, delete, or modify machines. Discovered environments are not automatically imported into the LinuxVerse registry. Use `linuxverse env add` to register a reference after reviewing it. NELRoot integration remains planned.
+Discovery does not create, start, stop, delete, or modify machines. Discovered environments are not automatically imported into the LinuxVerse registry. Use `linuxverse env add` to register a reference after reviewing it.
 
 ## CLI commands
 
@@ -132,3 +132,21 @@ go vet ./...
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+
+## Official web platform
+
+The Base44-designed web interface is maintained in `web/` and deployed to Cloudflare Pages.
+
+- Website: `/`
+- LinuxVerse Home: `/home`
+- Static build: `cd web && npm install && npm run build`
+- Build output: `web/dist`
+
+The independent Cloudflare Worker API lives in `worker/`. It currently exposes read-only catalog and health endpoints:
+
+- `GET /api/health`
+- `GET /api/status`
+- `GET /api/providers`
+
+Set `VITE_LINUXVERSE_API_URL` in the Pages build environment to the deployed API Worker origin. Provider connections, node pairing, and lifecycle operations are not enabled yet.
