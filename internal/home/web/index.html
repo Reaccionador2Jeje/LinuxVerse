@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>LinuxVerse Home</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#"><span class="brand-mark">L</span><span>LinuxVerse<small>HOME</small></span></a>
+    <nav aria-label="Navegación principal">
+      <a class="nav-link active" href="#inicio">⌂ <span>Inicio</span></a>
+      <a class="nav-link" href="#entornos">▦ <span>Mis entornos</span></a>
+      <a class="nav-link" href="#apps">▣ <span>Aplicaciones</span></a>
+      <a class="nav-link" href="#ayuda">ⓘ <span>Ayuda</span></a>
+    </nav>
+    <div class="sidebar-bottom"><span class="online-dot"></span> LinuxVerse Core local</div>
+  </aside>
+
+  <main class="main" id="inicio">
+    <header class="topbar"><div><span class="eyebrow">TU ESPACIO LINUX</span><h1>¡Hola! 👋</h1><p>Tu mundo Linux, sin complicaciones.</p></div><div class="avatar">LV</div></header>
+
+    <section class="hero">
+      <div class="hero-copy"><span class="pill">LINUXVERSE HOME · PREVIEW</span><h2>Todo tu mundo Linux.<br><em>En un solo lugar.</em></h2><p>Administra tus entornos conectados desde una interfaz sencilla. No necesitas usar la terminal para explorar este espacio.</p><a class="primary-button" href="#entornos">Ver mis entornos <span>→</span></a></div>
+      <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="planet">LV</div><span class="float-card card-one">🐧 Linux</span><span class="float-card card-two">☁️ Cloud</span><span class="float-card card-three">✦ Home</span></div>
+    </section>
+
+    <section class="section" id="entornos">
+      <div class="section-heading"><div><span class="eyebrow">TU ESPACIO</span><h2>Mis entornos</h2><p>Entornos que has registrado en LinuxVerse.</p></div><button class="secondary-button" id="open-dialog">＋ Añadir entorno</button></div>
+      <div class="stats"><div class="stat"><span>Entornos registrados</span><strong id="environment-count">—</strong></div><div class="stat"><span>Estado de Home</span><strong class="stat-status"><i></i> Conectado</strong></div><div class="stat"><span>Proveedor</span><strong>Multiplataforma</strong></div></div>
+      <div class="environment-grid" id="environment-list"><div class="empty-state"><div class="empty-icon">🌌</div><h3>Tu espacio está listo</h3><p>Aún no has registrado entornos. Puedes añadir uno cuando tengas un proveedor configurado.</p><button class="text-button" id="empty-add">＋ Registrar mi primer entorno</button></div></div>
+      <p class="notice"><strong>Nota:</strong> añadir un entorno registra sus datos en LinuxVerse. La creación, el inicio y el control de máquinas todavía no están disponibles en esta versión.</p>
+    </section>
+
+    <section class="section" id="apps">
+      <div class="section-heading"><div><span class="eyebrow">DESCUBRE</span><h2>Aplicaciones</h2><p>Un lugar para encontrar tus herramientas favoritas.</p></div><span class="coming">EN DESARROLLO</span></div>
+      <div class="app-preview"><div class="app-icon">▦</div><div><h3>Catálogo de aplicaciones</h3><p>Próximamente podrás descubrir aplicaciones compatibles y acceder a ellas desde LinuxVerse Home.</p></div><span class="lock">✦</span></div>
+    </section>
+
+    <section class="section help-section" id="ayuda"><span class="eyebrow">HECHO PARA TODOS</span><h2>¿No sabes qué es Linux?</h2><p>No pasa nada. LinuxVerse Home está pensado para que puedas empezar desde una interfaz clara. Los detalles técnicos estarán disponibles cuando los necesites, no antes.</p></section>
+    <footer>LinuxVerse Home <span>·</span> Parte del ecosistema LinuxVerse <span>·</span> Desarrollo temprano</footer>
+  </main>
+
+  <dialog id="environment-dialog">
+    <form id="environment-form">
+      <div class="dialog-heading"><div><span class="eyebrow">NUEVO REGISTRO</span><h2>Añadir entorno</h2></div><button type="button" class="close-button" id="close-dialog" aria-label="Cerrar">×</button></div>
+      <p class="dialog-intro">Conecta una referencia a un entorno que ya exista en uno de tus proveedores.</p>
+      <label for="env-name">Nombre que quieres mostrar</label><input id="env-name" name="name" placeholder="Mi espacio de trabajo" required maxlength="80">
+      <label for="env-provider">Proveedor</label><select id="env-provider" name="provider" required><option value="">Selecciona un proveedor</option><option value="incus">Incus</option><option value="nelroot">NELRoot</option><option value="remote">Servidor remoto</option><option value="other">Otro proveedor</option></select>
+      <label for="env-reference">Identificador del entorno</label><input id="env-reference" name="reference" placeholder="Ej. contenedor-dev-01" required maxlength="160">
+      <p class="form-note">Esto solo guarda la referencia. LinuxVerse todavía no inicia ni modifica máquinas.</p>
+      <p class="form-error" id="form-error" role="alert"></p>
+      <div class="dialog-actions"><button type="button" class="secondary-button" id="cancel-dialog">Cancelar</button><button class="primary-button" type="submit" id="save-button">Guardar entorno</button></div>
+    </form>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js" defer></script>
+</body>
+</html>
