@@ -1,0 +1,91 @@
+package main
+
+import (
+	"flag"
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/Reaccionador2Jeje/LinuxVerse/internal/registry"
+)
+
+const version = "0.1.0-dev"
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "linuxverse:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	if len(args) == 0 { printHelp(); return nil }
+	switch args[0] {
+	case "help", "-h", "--help": printHelp(); return nil
+	case "version", "--version", "-v": fmt.Println("LinuxVerse", version); return nil
+	case "env", "environment": return runEnv(args[1:])
+	default: return fmt.Errorf("unknown command %q (run 'linuxverse help')", args[0])
+	}
+}
+
+func runEnv(args []string) error {
+	if len(args) == 0 { return fmt.Errorf("expected env subcommand: list, add, inspect") }
+	path, err := registry.DefaultPath()
+	if err != nil { return err }
+	store, err := registry.Open(path)
+	if err != nil { return err }
+
+	switch args[0] {
+	case "list", "ls":
+		items, err := store.List()
+		if err != nil { return err }
+		if len(items) == 0 { fmt.Println("No environments registered."); return nil }
+		fmt.Printf("%-18s %-16s %-18s %s\n", "NAME", "PROVIDER", "ID", "REFERENCE")
+		for _, item := range items {
+			fmt.Printf("%-18s %-16s %-18s %s\n", item.Name, item.Provider, item.ID, item.Reference)
+		}
+		return nil
+	case "add", "register":
+		fs := flag.NewFlagSet("env add", flag.ContinueOnError)
+		name := fs.String("name", "", "Environment display name")
+		provider := fs.String("provider", "", "Provider identifier (for example: incus)")
+		reference := fs.String("reference", "", "Provider-side environment identifier")
+		if err := fs.Parse(args[1:]); err != nil { return err }
+		if strings.TrimSpace(*name) == "" || strings.TrimSpace(*provider) == "" || strings.TrimSpace(*reference) == "" {
+			return fmt.Errorf("usage: linuxverse env add --name NAME --provider PROVIDER --reference ID")
+		}
+		if err := store.Add(registry.Environment{Name:*name, Provider:*provider, Reference:*reference}); err != nil {
+			return err
+		}
+		fmt.Printf("Registered %q. This stores metadata only; it does not create or start a Linux environment.\n", *name)
+		return nil
+	case "inspect", "show":
+		if len(args) < 2 { return fmt.Errorf("usage: linuxverse env inspect NAME") }
+		items, err := store.List()
+		if err != nil { return err }
+		for _, item := range items {
+			if strings.EqualFold(item.Name, args[1]) || item.ID == args[1] {
+				fmt.Printf("Name:      %s\nProvider:  %s\nID:        %s\nReference: %s\nCreated:   %s\n",
+					item.Name, item.Provider, item.ID, item.Reference, item.CreatedAt.Format("2006-01-02 15:04:05 UTC"))
+				return nil
+			}
+		}
+		return fmt.Errorf("environment %q was not found", args[1])
+	default: return fmt.Errorf("unknown env subcommand %q", args[0])
+	}
+}
+
+func printHelp() {
+	fmt.Printf(`LinuxVerse %s
+An interconnected Linux execution ecosystem.
+
+Usage:
+  linuxverse version
+  linuxverse help
+  linuxverse env list
+  linuxverse env add --name NAME --provider PROVIDER --reference ID
+  linuxverse env inspect NAME
+
+Note: env add registers metadata only; provider execution is not implemented yet.
+`, version)
+}
