@@ -2,12 +2,15 @@ package main
 
 import (
 	"flag"
+	"context"
+	"time"
 	"fmt"
 	"os"
 	"strings"
 
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/home"
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/registry"
+	"github.com/Reaccionador2Jeje/LinuxVerse/internal/provider"
 )
 
 const version = "0.2.0-dev"
@@ -35,6 +38,8 @@ func run(args []string) error {
 		return runEnv(args[1:])
 	case "home":
 		return runHome(args[1:])
+	case "provider":
+		return runProvider(args[1:])
 	default:
 		return fmt.Errorf("unknown command %q (run 'linuxverse help')", args[0])
 	}
@@ -51,6 +56,47 @@ func runHome(args []string) error {
 	return home.ListenAndServe(*addr)
 }
 
+func runProvider(args []string) error {
+	if len(args) == 0 || args[0] == "list" {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		incus := provider.Incus{}
+		if err := incus.Available(ctx); err != nil {
+			fmt.Println("incus: unavailable -", err)
+			return nil
+		}
+		fmt.Println("incus: available")
+		return nil
+	}
+	return fmt.Errorf("unknown provider subcommand %q (available: list)", args[0])
+}
+
+func runEnvDiscover(args []string) error {
+	fs := flag.NewFlagSet("env discover", flag.ContinueOnError)
+	name := fs.String("provider", "incus", "Provider to discover (incus)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *name != "incus" {
+		return fmt.Errorf("provider %q does not support discovery yet (supported: incus)", *name)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	items, err := (provider.Incus{}).List(ctx)
+	if err != nil {
+		return err
+	}
+	if len(items) == 0 {
+		fmt.Println("Incus is available, but it has no instances.")
+		return nil
+	}
+	fmt.Printf("%-24s %-14s %s\\n", "NAME", "STATUS", "ID")
+	for _, item := range items {
+		fmt.Printf("%-24s %-14s %s\\n", item.Name, item.Status, item.ID)
+	}
+	return nil
+}
+
 func runEnv(args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("expected env subcommand: list, add, inspect")
@@ -65,6 +111,8 @@ func runEnv(args []string) error {
 	}
 
 	switch args[0] {
+	case "discover":
+		return runEnvDiscover(args[1:])
 	case "list", "ls":
 		items, err := store.List()
 		if err != nil {
@@ -124,11 +172,13 @@ Usage:
   linuxverse version
   linuxverse help
   linuxverse home [--addr 127.0.0.1:8787]
+  linuxverse provider list
   linuxverse env list
+  linuxverse env discover [--provider incus]
   linuxverse env add --name NAME --provider PROVIDER --reference ID
   linuxverse env inspect NAME
 
-Home is a local graphical dashboard. Environment registration stores metadata only;
+Home is a local graphical dashboard. Incus discovery is read-only. Environment registration stores metadata only;
 provider execution and machine lifecycle controls are not implemented yet.
 `, version)
 }
