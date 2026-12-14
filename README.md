@@ -143,7 +143,7 @@ The Base44-designed web interface is maintained in `web/` and deployed to Cloudf
 - Static build: `cd web && npm install && npm run build`
 - Build output: `web/dist`
 
-The independent Cloudflare Worker API lives in `worker/`. It currently exposes read-only catalog and health endpoints:
+The independent Cloudflare Worker API lives in `worker/` and is deployed as `linuxverse-api.cristopheriguaran-7.workers.dev`. It currently exposes read-only catalog and health endpoints:
 
 - `GET /api/health`
 - `GET /api/status`
