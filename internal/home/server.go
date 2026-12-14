@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/registry"
 )
