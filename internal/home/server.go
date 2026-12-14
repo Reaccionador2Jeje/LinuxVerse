@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
+		"net/http"
+	"io/fs"
 	"strings"
 	"time"
 
@@ -34,10 +34,14 @@ func New() (*Server, error) {
 }
 
 func (s *Server) Handler() http.Handler {
+	webAssets, err := fs.Sub(assets, "web")
+	if err != nil {
+		panic(err)
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", s.health)
 	mux.HandleFunc("/api/environments", s.environments)
-	mux.Handle("/", http.FileServer(http.FS(assets)))
+	mux.Handle("/", http.FileServer(http.FS(webAssets)))
 	return securityHeaders(mux)
 }
 
