@@ -53,23 +53,97 @@ function LandingPage() {
 }
 
 function HomePage() {
-  const [api, setApi] = useState({state:"checking", message:"Comprobando API..."});
+  const [api, setApi] = useState({ state: "checking", message: "Comprobando API..." });
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function loadStatus(isRefresh = false) {
+    if (!API_BASE) {
+      setApi({ state: "offline", message: "API sin configurar", error: "Falta VITE_LINUXVERSE_API_URL en la compilación de Pages." });
+      return;
+    }
+    if (isRefresh) setRefreshing(true);
+    try {
+      const response = await fetch(`${API_BASE}/api/status`, {
+        headers: { Accept: "application/json" },
+        cache: "no-store"
+      });
+      if (!response.ok) throw new Error(`La API respondió HTTP ${response.status}`);
+      const data = await response.json();
+      if (!Array.isArray(data.providers)) throw new Error("La respuesta de la API no incluye un catálogo válido.");
+      setApi({ state: "online", message: "API conectada", data, checkedAt: new Date() });
+    } catch (error) {
+      setApi({ state: "offline", message: "API no disponible", error: error.message });
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   useEffect(() => {
-    fetch(`${API_BASE}/api/status`, { headers: { Accept: "application/json" } })
-      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
-      .then(data => setApi({state:"online", message:"API conectada", data}))
-      .catch(() => setApi({state:"offline", message:"API no disponible"}));
+    loadStatus();
+    const interval = window.setInterval(() => loadStatus(), 60000);
+    return () => window.clearInterval(interval);
   }, []);
+
+  const catalog = api.data?.providers || providers;
+  const capabilities = api.data?.capabilities || {};
+  const connectedCount = catalog.filter(p => p.connection === "connected").length;
+  const discoveryEnabled = capabilities.environmentDiscovery === true;
+  const lifecycleEnabled = capabilities.lifecycleOperations === true;
+
   return <main className="lv-home-shell">
-    <aside className="lv-sidebar"><Brand/><div className="lv-side-label">WORKSPACE</div><a className="lv-side-item active" href="#overview"><span>▦</span> Overview</a><a className="lv-side-item" href="#providers"><span>◈</span> Providers</a><a className="lv-side-item" href="#nodes"><span>⌘</span> Nodes</a><div className="lv-side-label lv-side-label-bottom">RESOURCES</div><a className="lv-side-item" href="https://github.com/Reaccionador2Jeje/LinuxVerse" target="_blank" rel="noreferrer"><span>⌁</span> GitHub ↗</a><div className="lv-sidebar-bottom"><div className="lv-user-avatar">G</div><div className="lv-user-copy"><b>Guest workspace</b><small>Public preview</small></div></div></aside>
-    <section className="lv-home-main"><header className="lv-home-top"><div><span className="lv-breadcrumb">WORKSPACE /</span> Overview</div><div className="lv-home-top-actions"><span className={api.state==="online"?"lv-live-dot":"lv-api-offline"}>● {api.message.toUpperCase()}</span></div></header>
-      <div className="lv-home-content" id="overview"><div className="lv-home-welcome"><div><div className="lv-eyebrow">LINUXVERSE CONTROL PLANE</div><h1>Workspace overview</h1><p>Your Linux infrastructure, organized in one place.</p></div><div className="lv-date-chip">CORE · INITIAL SETUP</div></div>
-        <div className="lv-metric-grid"><div className="lv-metric"><span>CONNECTED NODES</span><b>0</b><small>No nodes connected yet</small></div><div className="lv-metric"><span>PROVIDERS</span><b>2</b><small>Official integrations</small></div><div className="lv-metric"><span>ENVIRONMENTS</span><b>0</b><small>Waiting for your first node</small></div><div className="lv-metric"><span>CORE STATUS</span><b className="lv-status-ready">READY</b><small>Workspace interface online</small></div></div>
-        <div className="lv-home-section-title" id="providers"><div><span className="lv-eyebrow">PROVIDER CATALOG</span><h2>Your providers</h2></div><span className="lv-muted">2 official providers</span></div>
-        <div className="lv-home-provider-list">{providers.map(p=><article className="lv-home-provider" key={p.id}><span className={p.id==="opennebula"?"lv-provider-symbol nebula":"lv-provider-symbol"}>{p.symbol}</span><div className="lv-home-provider-info"><b>{p.name}</b><p>{p.id==="incus"?"System containers and virtual machines":"Cloud and virtual infrastructure"}</p></div><span className="lv-connect-status">NOT CONNECTED</span><a className="lv-outline-button" href={p.url} target="_blank" rel="noreferrer">Provider ↗</a></article>)}</div>
-        <div className="lv-home-bottom-grid"><article className="lv-empty-card" id="nodes"><div className="lv-empty-icon">⌘</div><span className="lv-eyebrow">NODES</span><h3>No nodes connected</h3><p>LinuxVerse will discover and display your infrastructure after a trusted node agent is paired.</p></article><article className="lv-empty-card" id="connect-info"><div className="lv-empty-icon">⟷</div><span className="lv-eyebrow">GETTING STARTED</span><h3>Connect your first provider</h3><p>Install the LinuxVerse Node Agent on a host that can access your Incus or OpenNebula service.</p><div className="lv-code-line">linuxverse provider list</div><small className="lv-code-note">Discovery adapters are currently read-only.</small></article></div>
-        <div className="lv-home-disclaimer">Provider status is not live yet. This workspace shows the catalog and API status; it does not claim that remote infrastructure is connected.</div>
-        <footer className="lv-home-footer"><a href="/">← Back to LinuxVerse website</a><span>LinuxVerse Core · AtDev Dev</span></footer>
+    <aside className="lv-sidebar">
+      <Brand/>
+      <div className="lv-side-label">WORKSPACE</div>
+      <a className="lv-side-item active" href="#overview"><span>▦</span> Overview</a>
+      <a className="lv-side-item" href="#providers"><span>◈</span> Providers</a>
+      <a className="lv-side-item" href="#nodes"><span>⌘</span> Nodes</a>
+      <div className="lv-side-label lv-side-label-bottom">RESOURCES</div>
+      <a className="lv-side-item" href="https://github.com/Reaccionador2Jeje/LinuxVerse" target="_blank" rel="noreferrer"><span>⌁</span> GitHub ↗</a>
+      <a className="lv-side-item" href="https://linuxverse-api.cristopheriguaran-7.workers.dev/api/health" target="_blank" rel="noreferrer"><span>◉</span> API health ↗</a>
+      <div className="lv-sidebar-bottom"><div className="lv-user-avatar">G</div><div className="lv-user-copy"><b>Guest workspace</b><small>Public preview · sin cuenta</small></div></div>
+    </aside>
+    <section className="lv-home-main">
+      <header className="lv-home-top">
+        <div><span className="lv-breadcrumb">WORKSPACE /</span> Overview</div>
+        <div className="lv-home-top-actions">
+          <span className={api.state === "online" ? "lv-live-dot" : "lv-api-offline"}>● {api.message.toUpperCase()}</span>
+          <button className="lv-refresh-button" onClick={() => loadStatus(true)} disabled={refreshing}>{refreshing ? "Actualizando…" : "↻ Actualizar"}</button>
+        </div>
+      </header>
+      <div className="lv-home-content" id="overview">
+        <div className="lv-home-welcome">
+          <div><div className="lv-eyebrow">LINUXVERSE CONTROL PLANE</div><h1>Tu infraestructura, en contexto.</h1><p>Un espacio para consultar proveedores y, más adelante, administrar nodos Linux.</p></div>
+          <div className="lv-date-chip">CORE · {api.state === "online" ? "API DISPONIBLE" : "MODO PREVIEW"}</div>
+        </div>
+
+        {api.state === "offline" && <div className="lv-api-warning"><b>No pudimos consultar LinuxVerse API.</b><span>{api.error || "Comprueba la conexión e inténtalo de nuevo."}</span></div>}
+
+        <div className="lv-metric-grid">
+          <div className="lv-metric"><span>NODOS CONECTADOS</span><b>—</b><small>El registro de nodos aún no está habilitado</small></div>
+          <div className="lv-metric"><span>PROVEEDORES</span><b>{catalog.length}</b><small>Integraciones en el catálogo</small></div>
+          <div className="lv-metric"><span>PROVEEDORES CONECTADOS</span><b>{connectedCount}</b><small>Conexiones confirmadas por la API</small></div>
+          <div className="lv-metric"><span>DESCUBRIMIENTO</span><b className={discoveryEnabled ? "lv-status-ready" : "lv-status-pending"}>{discoveryEnabled ? "ACTIVO" : "PENDIENTE"}</b><small>Detección de entornos remotos</small></div>
+        </div>
+
+        <div className="lv-home-section-title" id="providers"><div><span className="lv-eyebrow">PROVIDER CATALOG</span><h2>Proveedores disponibles</h2></div><span className="lv-muted">{catalog.length} integraciones</span></div>
+        <div className="lv-home-provider-list">
+          {catalog.map(p => <article className="lv-home-provider" key={p.id}>
+            <span className={p.id === "opennebula" ? "lv-provider-symbol nebula" : "lv-provider-symbol"}>{p.id === "incus" ? "I" : p.id === "opennebula" ? "O" : p.name?.slice(0,1) || "?"}</span>
+            <div className="lv-home-provider-info"><b>{p.name}</b><p>{p.category === "containers-and-vms" ? "Contenedores de sistema y máquinas virtuales" : p.category === "cloud-and-virtualization" ? "Cloud y virtualización" : p.category}</p></div>
+            <span className={p.connection === "connected" ? "lv-connect-status lv-connect-ok" : "lv-connect-status"}>{p.connection === "connected" ? "CONECTADO" : "NO CONFIGURADO"}</span>
+            <a className="lv-outline-button" href={p.id === "incus" ? "https://linuxcontainers.org/incus/" : "https://opennebula.io/"} target="_blank" rel="noreferrer">Detalles ↗</a>
+          </article>)}
+        </div>
+
+        <div className="lv-home-section-title" id="nodes"><div><span className="lv-eyebrow">VERSE NODES</span><h2>Nodos e infraestructura</h2></div><span className="lv-muted">Próxima etapa</span></div>
+        <div className="lv-home-bottom-grid">
+          <article className="lv-empty-card"><div className="lv-empty-icon">⌘</div><span className="lv-eyebrow">NODE MANAGEMENT</span><h3>Conexión de nodos en desarrollo</h3><p>El agente seguro y el emparejamiento de nodos todavía no están implementados. No se muestran conexiones ficticias.</p><span className="lv-feature-state">NO DISPONIBLE TODAVÍA</span></article>
+          <article className="lv-empty-card"><div className="lv-empty-icon">⟷</div><span className="lv-eyebrow">CAPABILITIES</span><h3>Estado real de las funciones</h3><ul className="lv-capability-list"><li><span>Catálogo de proveedores</span><b className="lv-cap-on">ACTIVO</b></li><li><span>Conexiones de nodos</span><b>PENDIENTE</b></li><li><span>Descubrimiento</span><b>{discoveryEnabled ? "ACTIVO" : "PENDIENTE"}</b></li><li><span>Acciones de máquinas</span><b>{lifecycleEnabled ? "ACTIVO" : "PENDIENTE"}</b></li></ul></article>
+        </div>
+
+        <div className="lv-home-disclaimer">LinuxVerse Home está en vista previa. La API entrega el catálogo y el estado del servicio; aún no ejecuta acciones sobre máquinas ni conecta infraestructura real.</div>
+        <div className="lv-api-meta"><span>API: {API_BASE || "no configurada"}</span><span>{api.checkedAt ? `Última comprobación: ${api.checkedAt.toLocaleTimeString()}` : "Esperando primera comprobación"}</span></div>
+        <footer className="lv-home-footer"><a href="/">← Volver al sitio de LinuxVerse</a><span>LinuxVerse Core · AtDev Dev</span></footer>
       </div>
     </section>
   </main>;
