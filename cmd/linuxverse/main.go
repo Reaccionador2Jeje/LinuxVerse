@@ -90,9 +90,9 @@ func runEnvDiscover(args []string) error {
 		fmt.Println("Incus is available, but it has no instances.")
 		return nil
 	}
-	fmt.Printf("%-24s %-14s %s\\n", "NAME", "STATUS", "ID")
+	fmt.Printf("%-24s %-14s %s\n", "NAME", "STATUS", "ID")
 	for _, item := range items {
-		fmt.Printf("%-24s %-14s %s\\n", item.Name, item.Status, item.ID)
+		fmt.Printf("%-24s %-14s %s\n", item.Name, item.Status, item.ID)
 	}
 	return nil
 }
