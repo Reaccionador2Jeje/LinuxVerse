@@ -1,0 +1,38 @@
+version: 2
+
+project_name: linuxverse
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: linuxverse
+    main: ./cmd/linuxverse
+    binary: linuxverse
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - windows
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w -X main.version={{.Version}}
+
+archives:
+  - formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+
+checksum:
+  name_template: checksums.txt
+
+release:
+  draft: false
+  prerelease: auto
