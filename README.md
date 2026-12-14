@@ -84,14 +84,22 @@ Home currently lets you view and register environment references through a graph
 
 ## Provider discovery
 
-LinuxVerse includes an initial read-only Incus adapter. It detects the local Incus CLI and discovers existing instances without creating, changing, starting, or stopping them:
+LinuxVerse currently includes two initial read-only adapters:
+
+- **Incus** — discovers local containers and virtual machines.
+- **OpenNebula** — discovers virtual machines through the official `onevm` CLI in JSON mode.
+
+OpenNebula uses the standard client configuration already understood by its CLI. Configure `ONE_XMLRPC` and `ONE_AUTH` (or the normal OpenNebula client configuration) before using its adapter. Keep the authentication file private and do not commit credentials to this repository.
+
+Check detected providers and discover existing environments:
 
 ```sh
 linuxverse provider list
 linuxverse env discover --provider incus
+linuxverse env discover --provider opennebula
 ```
 
-The discovered instances are not automatically imported into the LinuxVerse registry. Use `linuxverse env add` to register a reference after reviewing it. NELRoot integration remains planned and will be added through the same provider contract.
+Discovery does not create, start, stop, delete, or modify machines. Discovered environments are not automatically imported into the LinuxVerse registry. Use `linuxverse env add` to register a reference after reviewing it. NELRoot integration remains planned.
 
 ## CLI commands
 
@@ -101,7 +109,9 @@ linuxverse help
 linuxverse provider list
 linuxverse env list
 linuxverse env discover --provider incus
+linuxverse env discover --provider opennebula
 linuxverse env add --name dev --provider incus --reference my-container
+linuxverse env add --name cloud-dev --provider opennebula --reference 42
 linuxverse env inspect dev
 linuxverse home
 ```
