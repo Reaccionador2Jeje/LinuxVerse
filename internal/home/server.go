@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-		"net/http"
 	"io/fs"
+	"net/http"
 	"strings"
 	"time"
 
@@ -41,7 +41,20 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", s.health)
 	mux.HandleFunc("/api/environments", s.environments)
-	mux.Handle("/", http.FileServer(http.FS(webAssets)))
+	fileServer := http.FileServer(http.FS(webAssets))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" {
+			data, err := webAssets.ReadFile("index.html")
+			if err != nil {
+				http.Error(w, "Home interface is unavailable", http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(data)
+			return
+		}
+		fileServer.ServeHTTP(w, r)
+	})
 	return securityHeaders(mux)
 }
 
