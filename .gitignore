@@ -1,0 +1,9 @@
+# Build outputs
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+
+# Local LinuxVerse registry and state
+.linuxverse/
