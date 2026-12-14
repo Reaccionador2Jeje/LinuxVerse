@@ -52,7 +52,7 @@ function LandingPage() {
   </main>;
 }
 
-function HomePage() {
+export function HomePage() {
   const [api, setApi] = useState({ state: "checking", message: "Comprobando API..." });
   const [refreshing, setRefreshing] = useState(false);
 
