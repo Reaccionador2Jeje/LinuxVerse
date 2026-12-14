@@ -1,16 +1,16 @@
 package main
 
 import (
-	"flag"
 	"context"
-	"time"
+	"flag"
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/home"
-	"github.com/Reaccionador2Jeje/LinuxVerse/internal/registry"
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/provider"
+	"github.com/Reaccionador2Jeje/LinuxVerse/internal/registry"
 )
 
 const version = "0.2.0-dev"
@@ -60,12 +60,14 @@ func runProvider(args []string) error {
 	if len(args) == 0 || args[0] == "list" {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		incus := provider.Incus{}
-		if err := incus.Available(ctx); err != nil {
-			fmt.Println("incus: unavailable -", err)
-			return nil
+		providers := []provider.Provider{provider.Incus{}, provider.OpenNebula{}}
+		for _, item := range providers {
+			if err := item.Available(ctx); err != nil {
+				fmt.Printf("%s: unavailable - %v\n", item.Name(), err)
+				continue
+			}
+			fmt.Printf("%s: available\n", item.Name())
 		}
-		fmt.Println("incus: available")
 		return nil
 	}
 	return fmt.Errorf("unknown provider subcommand %q (available: list)", args[0])
@@ -73,33 +75,41 @@ func runProvider(args []string) error {
 
 func runEnvDiscover(args []string) error {
 	fs := flag.NewFlagSet("env discover", flag.ContinueOnError)
-	name := fs.String("provider", "incus", "Provider to discover (incus)")
+	name := fs.String("provider", "incus", "Provider to discover (incus or opennebula)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *name != "incus" {
-		return fmt.Errorf("provider %q does not support discovery yet (supported: incus)", *name)
+
+	var backend provider.Provider
+	switch *name {
+	case "incus":
+		backend = provider.Incus{}
+	case "opennebula":
+		backend = provider.OpenNebula{}
+	default:
+		return fmt.Errorf("provider %q does not support discovery (supported: incus, opennebula)", *name)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	items, err := (provider.Incus{}).List(ctx)
+	items, err := backend.List(ctx)
 	if err != nil {
 		return err
 	}
 	if len(items) == 0 {
-		fmt.Println("Incus is available, but it has no instances.")
+		fmt.Printf("%s is available, but it has no virtual machines or instances.\n", backend.Name())
 		return nil
 	}
-	fmt.Printf("%-24s %-14s %s\n", "NAME", "STATUS", "ID")
+	fmt.Printf("%-24s %-16s %s\n", "NAME", "STATUS", "ID")
 	for _, item := range items {
-		fmt.Printf("%-24s %-14s %s\n", item.Name, item.Status, item.ID)
+		fmt.Printf("%-24s %-16s %s\n", item.Name, item.Status, item.ID)
 	}
 	return nil
 }
 
 func runEnv(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("expected env subcommand: list, add, inspect")
+		return fmt.Errorf("expected env subcommand: list, discover, add, inspect")
 	}
 	path, err := registry.DefaultPath()
 	if err != nil {
@@ -130,15 +140,15 @@ func runEnv(args []string) error {
 	case "add", "register":
 		fs := flag.NewFlagSet("env add", flag.ContinueOnError)
 		name := fs.String("name", "", "Environment display name")
-		provider := fs.String("provider", "", "Provider identifier (for example: incus)")
+		providerName := fs.String("provider", "", "Provider identifier (for example: incus or opennebula)")
 		reference := fs.String("reference", "", "Provider-side environment identifier")
 		if err := fs.Parse(args[1:]); err != nil {
 			return err
 		}
-		if strings.TrimSpace(*name) == "" || strings.TrimSpace(*provider) == "" || strings.TrimSpace(*reference) == "" {
+		if strings.TrimSpace(*name) == "" || strings.TrimSpace(*providerName) == "" || strings.TrimSpace(*reference) == "" {
 			return fmt.Errorf("usage: linuxverse env add --name NAME --provider PROVIDER --reference ID")
 		}
-		if err := store.Add(registry.Environment{Name: *name, Provider: *provider, Reference: *reference}); err != nil {
+		if err := store.Add(registry.Environment{Name: *name, Provider: *providerName, Reference: *reference}); err != nil {
 			return err
 		}
 		fmt.Printf("Registered %q. This stores metadata only; it does not create or start a Linux environment.\n", *name)
@@ -174,11 +184,11 @@ Usage:
   linuxverse home [--addr 127.0.0.1:8787]
   linuxverse provider list
   linuxverse env list
-  linuxverse env discover [--provider incus]
+  linuxverse env discover [--provider incus|opennebula]
   linuxverse env add --name NAME --provider PROVIDER --reference ID
   linuxverse env inspect NAME
 
-Home is a local graphical dashboard. Incus discovery is read-only. Environment registration stores metadata only;
+Provider discovery is read-only. Environment registration stores metadata only;
 provider execution and machine lifecycle controls are not implemented yet.
 `, version)
 }
