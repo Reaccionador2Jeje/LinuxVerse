@@ -82,12 +82,25 @@ linuxverse home --addr 127.0.0.1:9000
 
 Home currently lets you view and register environment references through a graphical interface. The registry is shared with the CLI. Registering an environment stores metadata only; it does not create, start, stop, or modify a machine.
 
+## Provider discovery
+
+LinuxVerse includes an initial read-only Incus adapter. It detects the local Incus CLI and discovers existing instances without creating, changing, starting, or stopping them:
+
+```sh
+linuxverse provider list
+linuxverse env discover --provider incus
+```
+
+The discovered instances are not automatically imported into the LinuxVerse registry. Use `linuxverse env add` to register a reference after reviewing it. NELRoot integration remains planned and will be added through the same provider contract.
+
 ## CLI commands
 
 ```sh
 linuxverse version
 linuxverse help
+linuxverse provider list
 linuxverse env list
+linuxverse env discover --provider incus
 linuxverse env add --name dev --provider incus --reference my-container
 linuxverse env inspect dev
 linuxverse home
