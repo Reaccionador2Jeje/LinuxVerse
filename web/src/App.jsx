@@ -149,6 +149,11 @@ function HomePage() {
   </main>;
 }
 
+function isHomeRoute(pathname) {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  return normalized === "/home" || normalized.startsWith("/home/");
+}
+
 export default function App() {
-  return window.location.pathname.replace(/\/$/, "") === "/home" ? <HomePage/> : <LandingPage/>;
+  return isHomeRoute(window.location.pathname) ? <HomePage/> : <LandingPage/>;
 }
