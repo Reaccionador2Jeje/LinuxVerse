@@ -6,15 +6,17 @@ LinuxVerse coordinates independent Linux environments and lets applications and 
 
 ## Project status
 
-LinuxVerse is in early development. The first milestone establishes the Core, a local environment registry, and the provider contract. It does **not** yet launch Linux environments.
+LinuxVerse is in early development. The Core includes a local environment registry, a provider contract, and **LinuxVerse Home**, an initial graphical dashboard. Provider execution and machine lifecycle operations are not implemented yet.
 
-## Initial architecture
+## Components
 
 - **LinuxVerse Core** — coordinates environments and provider integrations.
+- **LinuxVerse Home** — local graphical dashboard for people who do not want to use a terminal.
+- **LinuxVerse CLI** — command-line interface for technical users.
 - **Verse Nodes** — represent execution hosts (planned).
 - **Verse Bridge** — service and environment communication (planned).
 - **VerseFS** — shared-file abstraction (planned).
-- **Verse Registry** — local metadata registry, implemented in the first milestone.
+- **Verse Registry** — local metadata registry.
 - **Providers** — adapters for external execution backends.
 
 ## Requirements
@@ -27,7 +29,25 @@ LinuxVerse is in early development. The first milestone establishes the Core, a 
 go build -o bin/linuxverse ./cmd/linuxverse
 ```
 
-## Usage
+## LinuxVerse Home
+
+Start the graphical dashboard:
+
+```sh
+linuxverse home
+```
+
+Then open **http://127.0.0.1:8787** in your browser. The server binds to localhost by default and does not expose the dashboard to your local network.
+
+To use another local port:
+
+```sh
+linuxverse home --addr 127.0.0.1:9000
+```
+
+Home currently lets you view and register environment references through a graphical interface. The registry is shared with the CLI. Registering an environment stores metadata only; it does not create, start, stop, or modify a machine.
+
+## CLI
 
 ```sh
 linuxverse version
@@ -37,20 +57,17 @@ linuxverse env add --name dev --provider incus --reference my-container
 linuxverse env inspect dev
 ```
 
-The `env add` command registers metadata only. It does not create or start a container. Provider execution will be added through the provider interface in a later milestone.
-
-## State
-
-The registry is stored at:
+## Registry location
 
 - Linux: `$XDG_CONFIG_HOME/linuxverse/registry.json`, or `~/.config/linuxverse/registry.json`
 - Other platforms: the equivalent user config directory returned by Go's `os.UserConfigDir`.
 
 ## Development
 
-LinuxVerse is written in Go. Run checks with:
+Run checks with:
 
 ```sh
+gofmt -w ./cmd ./internal
 go test ./...
 go vet ./...
 ```
