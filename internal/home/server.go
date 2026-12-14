@@ -44,7 +44,7 @@ func (s *Server) Handler() http.Handler {
 	fileServer := http.FileServer(http.FS(webAssets))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
-			data, err := webAssets.ReadFile("index.html")
+			data, err := assets.ReadFile("web/index.html")
 			if err != nil {
 				http.Error(w, "Home interface is unavailable", http.StatusInternalServerError)
 				return
