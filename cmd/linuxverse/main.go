@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Reaccionador2Jeje/LinuxVerse/internal/core"
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/home"
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/nodeagent"
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/provider"
@@ -182,59 +183,17 @@ func runEnvSync(store *registry.Store, args []string) error {
 	if err != nil {
 		return err
 	}
+	engine, err := core.New(manager, store)
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	discovered, err := manager.Discover(ctx, *name)
+	result, err := engine.Sync(ctx, *name)
 	if err != nil {
 		return err
 	}
-	existing, err := store.List()
-	if err != nil {
-		return err
-	}
-
-	imported, skipped := 0, 0
-	for _, item := range discovered {
-		alreadyRegistered := false
-		for _, current := range existing {
-			if strings.EqualFold(current.Provider, *name) && current.Reference == item.ID {
-				alreadyRegistered = true
-				break
-			}
-		}
-		if alreadyRegistered {
-			skipped++
-			continue
-		}
-
-		displayName := strings.TrimSpace(item.Name)
-		if displayName == "" {
-			displayName = item.ID
-		}
-		nameTaken := func(candidate string) bool {
-			for _, current := range existing {
-				if strings.EqualFold(current.Name, candidate) {
-					return true
-				}
-			}
-			return false
-		}
-		if nameTaken(displayName) {
-			displayName = *name + "/" + displayName
-		}
-		if nameTaken(displayName) {
-			displayName += " (" + item.ID + ")"
-		}
-		entry := registry.Environment{
-			Name: displayName, Provider: *name, Reference: item.ID, Metadata: item.Metadata,
-		}
-		if err := store.Add(entry); err != nil {
-			return fmt.Errorf("register discovered environment %q: %w", item.Name, err)
-		}
-		existing = append(existing, entry)
-		imported++
-	}
-	fmt.Printf("Synchronization complete for %s: %d imported, %d already registered.\n", *name, imported, skipped)
+	fmt.Printf("Synchronization complete for %s: %d imported, %d already registered.\n", result.Provider, result.Imported, result.Skipped)
 	fmt.Println("Only local metadata was changed; provider environments were not modified.")
 	return nil
 }
