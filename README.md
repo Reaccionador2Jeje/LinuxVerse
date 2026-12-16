@@ -95,11 +95,43 @@ Check detected providers and discover existing environments:
 
 ```sh
 linuxverse provider list
+linuxverse node info
+linuxverse node serve
 linuxverse env discover --provider incus
 linuxverse env discover --provider opennebula
 ```
 
 Discovery does not create, start, stop, delete, or modify machines. Discovered environments are not automatically imported into the LinuxVerse registry. Use `linuxverse env add` to register a reference after reviewing it.
+
+## Verse Nodes
+
+Verse Nodes are LinuxVerse agents that identify a host and report its basic system and provider capabilities. The first agent release is read-only: it does not execute remote commands or change host configuration.
+
+Inspect the current host:
+
+```sh
+linuxverse node info
+```
+
+Start the local node agent:
+
+```sh
+linuxverse node serve
+```
+
+The agent listens on `127.0.0.1:8789` by default and provides:
+
+- `GET /healthz` — agent health.
+- `GET /v1/node` — node identity, operating system, kernel, architecture, agent version, and detected Incus/OpenNebula client availability.
+
+To expose the agent on a network interface, provide a private bearer token:
+
+```sh
+export LINUXVERSE_NODE_TOKEN="replace-with-a-long-random-token"
+linuxverse node serve --addr 0.0.0.0:8789
+```
+
+Requests to the agent must then include `Authorization: Bearer <token>`. Keep the token private and restrict network access with your firewall. This initial agent reports node information only; pairing with LinuxVerse Home/Core and remote lifecycle operations are subsequent milestones.
 
 ## CLI commands
 
