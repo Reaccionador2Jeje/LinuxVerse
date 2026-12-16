@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"syscall"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/home"
@@ -51,6 +51,10 @@ func run(args []string) error {
 	}
 }
 
+func providerManager() (*provider.Manager, error) {
+	return provider.NewManager(provider.Incus{}, provider.OpenNebula{})
+}
+
 func runHome(args []string) error {
 	fs := flag.NewFlagSet("home", flag.ContinueOnError)
 	addr := fs.String("addr", "127.0.0.1:8787", "Local address for LinuxVerse Home")
@@ -66,7 +70,9 @@ func runNode(args []string) error {
 	if len(args) == 0 || args[0] == "info" {
 		info := nodeagent.Inspect()
 		data, err := json.MarshalIndent(info, "", "  ")
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 		fmt.Println(string(data))
 		return nil
 	}
@@ -74,7 +80,9 @@ func runNode(args []string) error {
 		fs := flag.NewFlagSet("node connect", flag.ContinueOnError)
 		api := fs.String("api", "https://linuxverse-api.cristopheriguaran-7.workers.dev", "LinuxVerse API base URL")
 		enrollment := fs.String("enrollment-token", os.Getenv("LINUXVERSE_NODE_ENROLLMENT_TOKEN"), "One-time enrollment token (or set LINUXVERSE_NODE_ENROLLMENT_TOKEN)")
-		if err := fs.Parse(args[1:]); err != nil { return err }
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
 		return nodeagent.Connect(ctx, *api, *enrollment)
@@ -83,31 +91,58 @@ func runNode(args []string) error {
 		fs := flag.NewFlagSet("node serve", flag.ContinueOnError)
 		addr := fs.String("addr", "127.0.0.1:8789", "Verse Node listen address")
 		token := fs.String("token", os.Getenv("LINUXVERSE_NODE_TOKEN"), "Bearer token (or set LINUXVERSE_NODE_TOKEN)")
-		if err := fs.Parse(args[1:]); err != nil { return err }
+		if err := fs.Parse(args[1:]); err != nil {
+			return err
+		}
 		fmt.Printf("Verse Node Agent listening at http://%s\n", *addr)
 		fmt.Println("Endpoints: GET /healthz, GET /v1/node")
-		if *token != "" { fmt.Println("Bearer-token authentication: enabled") }
-		if !nodeagent.IsLoopbackAddress(*addr) { fmt.Println("Warning: network interface exposed; keep the bearer token private.") }
+		if *token != "" {
+			fmt.Println("Bearer-token authentication: enabled")
+		}
+		if !nodeagent.IsLoopbackAddress(*addr) {
+			fmt.Println("Warning: network interface exposed; keep the bearer token private.")
+		}
 		return nodeagent.ListenAndServe(*addr, *token)
 	}
-	return fmt.Errorf("unknown node subcommand %q (available: info, serve)", args[0])
+	return fmt.Errorf("unknown node subcommand %q (available: info, connect, serve)", args[0])
 }
 
 func runProvider(args []string) error {
+	manager, err := providerManager()
+	if err != nil {
+		return err
+	}
 	if len(args) == 0 || args[0] == "list" {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		providers := []provider.Provider{provider.Incus{}, provider.OpenNebula{}}
-		for _, item := range providers {
-			if err := item.Available(ctx); err != nil {
-				fmt.Printf("%s: unavailable - %v\n", item.Name(), err)
-				continue
+		fmt.Printf("%-16s %-14s %s\n", "PROVIDER", "STATUS", "DETAIL")
+		for _, status := range manager.Status(ctx) {
+			if status.Available {
+				fmt.Printf("%-16s %-14s %s\n", status.ID, "AVAILABLE", "CLI detected and responding")
+			} else {
+				fmt.Printf("%-16s %-14s %s\n", status.ID, "UNAVAILABLE", status.Error)
 			}
-			fmt.Printf("%s: available\n", item.Name())
 		}
 		return nil
 	}
-	return fmt.Errorf("unknown provider subcommand %q (available: list)", args[0])
+	if args[0] == "inspect" {
+		if len(args) < 3 {
+			return fmt.Errorf("usage: linuxverse provider inspect PROVIDER ENVIRONMENT_ID")
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		item, err := manager.Inspect(ctx, args[1], args[2])
+		if err != nil {
+			return err
+		}
+		data, err := json.MarshalIndent(item, "", "  ")
+		if err != nil {
+			return err
+		}
+		fmt.Println(string(data))
+		return nil
+	}
+	return fmt.Errorf("unknown provider subcommand %q (available: list, inspect)", args[0])
 }
 
 func runEnvDiscover(args []string) error {
@@ -116,25 +151,18 @@ func runEnvDiscover(args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-
-	var backend provider.Provider
-	switch *name {
-	case "incus":
-		backend = provider.Incus{}
-	case "opennebula":
-		backend = provider.OpenNebula{}
-	default:
-		return fmt.Errorf("provider %q does not support discovery (supported: incus, opennebula)", *name)
+	manager, err := providerManager()
+	if err != nil {
+		return err
 	}
-
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	items, err := backend.List(ctx)
+	items, err := manager.Discover(ctx, *name)
 	if err != nil {
 		return err
 	}
 	if len(items) == 0 {
-		fmt.Printf("%s is available, but it has no virtual machines or instances.\n", backend.Name())
+		fmt.Printf("%s is available, but it has no virtual machines or instances.\n", *name)
 		return nil
 	}
 	fmt.Printf("%-24s %-16s %s\n", "NAME", "STATUS", "ID")
@@ -220,14 +248,16 @@ Usage:
   linuxverse help
   linuxverse home [--addr 127.0.0.1:8787]
   linuxverse provider list
+  linuxverse provider inspect PROVIDER ENVIRONMENT_ID
   linuxverse node info
+  linuxverse node connect [--api URL] [--enrollment-token TOKEN]
   linuxverse node serve [--addr 127.0.0.1:8789] [--token TOKEN]
   linuxverse env list
   linuxverse env discover [--provider incus|opennebula]
   linuxverse env add --name NAME --provider PROVIDER --reference ID
   linuxverse env inspect NAME
 
-Provider discovery and Verse Node reporting are read-only. The node agent exposes host metadata only;
-remote command execution and machine lifecycle controls are not implemented yet.
+Provider discovery and Verse Node reporting are read-only. The node agent reports host metadata
+and heartbeats; remote command execution and machine lifecycle controls are not implemented yet.
 `, version)
 }
