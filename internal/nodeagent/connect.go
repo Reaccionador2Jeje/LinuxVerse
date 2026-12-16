@@ -30,8 +30,6 @@ func Connect(ctx context.Context, apiURL, enrollmentToken string) error {
 	if !strings.HasPrefix(apiURL, "https://") {
 		return errors.New("LinuxVerse API URL must use HTTPS")
 	}
-	if enrollmentToken == "" { return errors.New("enrollment token is required for first-time node pairing") }
-
 	info := Inspect()
 	statePath, err := credentialsPath()
 	if err != nil { return err }
@@ -40,6 +38,7 @@ func Connect(ctx context.Context, apiURL, enrollmentToken string) error {
 	client := &http.Client{Timeout: 12 * time.Second}
 
 	if creds.NodeID == "" || creds.APIURL != apiURL {
+		if enrollmentToken == "" { return errors.New("enrollment token is required for first-time node pairing") }
 		payload, _ := json.Marshal(map[string]string{
 			"hostname": info.Hostname, "os": info.OS, "architecture": info.Arch, "agent_version": info.Agent,
 		})
