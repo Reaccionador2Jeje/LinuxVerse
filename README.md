@@ -1,55 +1,52 @@
 # LinuxVerse
 
-**A Linux runtime ecosystem for collaborating platforms and services.**
+**A Linux runtime ecosystem for coordinating independent Linux execution providers.**
 
-LinuxVerse coordinates independent Linux environments and lets applications and services discover them through one consistent interface. It is designed to work with execution backends instead of replacing virtualization or container engines.
+LinuxVerse is a provider-agnostic control plane. It discovers and organizes environments managed by existing systems; it does not replace Incus, OpenNebula, a hypervisor, or a Linux distribution.
 
 ## Project status
 
-LinuxVerse is in early development. The Core includes a local environment registry, a provider contract, and **LinuxVerse Home**, an initial graphical dashboard. Provider execution and machine lifecycle operations are not implemented yet.
+LinuxVerse is under active development. The current source includes:
+
+- LinuxVerse Core provider contract and unified Provider Manager.
+- Incus and OpenNebula read-only discovery and inspection adapters.
+- Local JSON environment registry shared by the CLI and LinuxVerse Home.
+- LinuxVerse Home local dashboard.
+- Verse Node Agent host inspection, secure enrollment, and heartbeat reporting.
+- Cloudflare Worker API and Durable Object node registry source.
+
+Provider discovery and node reporting are read-only. Remote shell access, provider lifecycle operations, Verse Bridge, VerseFS, and the Applications catalog are not implemented yet. The Worker pairing source also requires its Durable Object migration and enrollment secret to be deployed before public node pairing can work.
 
 ## Components
 
-- **LinuxVerse Core** — coordinates environments and provider integrations.
-- **LinuxVerse Home** — local graphical dashboard for people who do not want to use a terminal.
+- **LinuxVerse Core** — provider contract, Provider Manager, and coordination logic.
 - **LinuxVerse CLI** — command-line interface for technical users.
-- **Verse Nodes** — represent execution hosts (planned).
-- **Verse Bridge** — service and environment communication (planned).
-- **VerseFS** — shared-file abstraction (planned).
-- **Verse Registry** — local metadata registry.
-- **Providers** — adapters for external execution backends.
+- **LinuxVerse Home** — local graphical dashboard.
+- **Verse Nodes** — host agents that enroll and report health.
+- **Verse Bridge** — planned communication layer between services and environments.
+- **VerseFS** — planned shared-file abstraction.
+- **Verse Registry** — local metadata registry and cloud node identity registry.
+- **Providers** — adapters for existing execution backends.
 
 ## Install the CLI
 
-LinuxVerse CLI is distributed as a Go-installable command. Install Go 1.23 or newer, then run:
+Install Go 1.23 or newer, then run:
 
 ```sh
 go install github.com/Reaccionador2Jeje/LinuxVerse/cmd/linuxverse@latest
 ```
 
-This installs the `linuxverse` executable into Go's binary directory.
+This installs the latest tagged CLI release into Go's binary directory. Features on the repository's `main` branch may be newer than the latest published release.
 
-### Add Go's binary directory to PATH
-
-On Linux:
+Add Go's binary directory to PATH on Linux/macOS:
 
 ```sh
 export PATH="$(go env GOPATH)/bin:$PATH"
 ```
 
-Add that line to your shell profile (for example, `~/.profile` or `~/.bashrc`) to keep it after restarting the terminal.
+Add that line to your shell profile (for example, `~/.profile` or `~/.bashrc`). On Windows PowerShell, run `go env GOPATH`, add its `bin` directory to your user PATH, then reopen PowerShell.
 
-On macOS, use the same command in your shell profile.
-
-On Windows PowerShell, find the Go binary directory with:
-
-```powershell
-go env GOPATH
-```
-
-Add the returned `bin` directory to your user PATH through Windows Environment Variables, then reopen PowerShell.
-
-Verify the installation:
+Verify:
 
 ```sh
 linuxverse version
@@ -61,52 +58,68 @@ linuxverse help
 Requirements: Go 1.23 or newer.
 
 ```sh
+git clone https://github.com/Reaccionador2Jeje/LinuxVerse.git
+cd LinuxVerse
+go test ./...
 go build -o bin/linuxverse ./cmd/linuxverse
 ```
 
+## Provider Manager
+
+The Core Provider Manager is the common entry point for all provider adapters. It normalizes provider IDs, rejects duplicate registrations, sorts provider listings, checks availability, and routes discovery and inspection through the same interface.
+
+Current adapters:
+
+| Provider | Purpose | Current support |
+|---|---|---|
+| Incus | System containers and virtual machines | Discover and inspect (read-only) |
+| OpenNebula | Cloud and virtual machines | Discover and inspect (read-only) |
+
+Check provider availability:
+
+```sh
+linuxverse provider list
+```
+
+Discover environments:
+
+```sh
+linuxverse env discover --provider incus
+linuxverse env discover --provider opennebula
+```
+
+Inspect a provider-owned environment directly:
+
+```sh
+linuxverse provider inspect incus CONTAINER_NAME
+linuxverse provider inspect opennebula VM_ID
+```
+
+OpenNebula uses the official `onevm` CLI in JSON mode. Configure `ONE_XMLRPC` and `ONE_AUTH` (or the normal OpenNebula client configuration) before using its adapter. Keep the authentication file private and do not commit credentials to this repository.
+
+Discovery does not create, start, stop, delete, or modify machines. It also does not automatically import environments into the local registry.
+
 ## LinuxVerse Home
 
-Start the graphical dashboard:
+Start the local graphical dashboard:
 
 ```sh
 linuxverse home
 ```
 
-Then open **http://127.0.0.1:8787** in your browser. The server binds to localhost by default and does not expose the dashboard to your local network.
+Open **http://127.0.0.1:8787**. The server binds to localhost by default and does not expose the dashboard to your local network.
 
-To use another local port:
+Use another local port:
 
 ```sh
 linuxverse home --addr 127.0.0.1:9000
 ```
 
-Home currently lets you view and register environment references through a graphical interface. The registry is shared with the CLI. Registering an environment stores metadata only; it does not create, start, stop, or modify a machine.
-
-## Provider discovery
-
-LinuxVerse currently includes two initial read-only adapters:
-
-- **Incus** — discovers local containers and virtual machines.
-- **OpenNebula** — discovers virtual machines through the official `onevm` CLI in JSON mode.
-
-OpenNebula uses the standard client configuration already understood by its CLI. Configure `ONE_XMLRPC` and `ONE_AUTH` (or the normal OpenNebula client configuration) before using its adapter. Keep the authentication file private and do not commit credentials to this repository.
-
-Check detected providers and discover existing environments:
-
-```sh
-linuxverse provider list
-linuxverse node info
-linuxverse node connect
-linuxverse node serve
-linuxverse env discover --provider incus
-linuxverse env discover --provider opennebula
-```
-
-Discovery does not create, start, stop, delete, or modify machines. Discovered environments are not automatically imported into the LinuxVerse registry. Use `linuxverse env add` to register a reference after reviewing it.
+Home and the CLI share the local environment registry. Registering an environment stores metadata only; it does not create, start, stop, or modify a machine.
 
 ## Verse Nodes
 
-Verse Nodes are LinuxVerse agents that identify a host and report its basic system and provider capabilities. The first agent release is read-only: it does not execute remote commands or change host configuration.
+Verse Nodes are agents that identify a host and report basic system and provider capabilities. The agent is read-only: it does not execute remote commands or change host configuration.
 
 Inspect the current host:
 
@@ -114,67 +127,91 @@ Inspect the current host:
 linuxverse node info
 ```
 
-Start the local node agent:
+Start the local read-only HTTP agent:
 
 ```sh
 linuxverse node serve
 ```
 
-The agent listens on `127.0.0.1:8789` by default and provides:
+It listens on `127.0.0.1:8789` by default:
 
 - `GET /healthz` — agent health.
 - `GET /v1/node` — node identity, operating system, kernel, architecture, agent version, and detected Incus/OpenNebula client availability.
 
-To expose the agent on a network interface, provide a private bearer token:
+To bind to a network interface, provide a private bearer token:
 
 ```sh
-export LINUXVERSE_NODE_TOKEN="replace-with-a-long-random-token"
+export LINUXVERSE_NODE_TOKEN="$(openssl rand -hex 32)"
 linuxverse node serve --addr 0.0.0.0:8789
 ```
 
-Requests to the agent must then include `Authorization: Bearer <token>`. Keep the token private and restrict network access with your firewall. This initial agent reports node information only; pairing with LinuxVerse Home/Core and remote lifecycle operations are subsequent milestones.
+Requests must include `Authorization: Bearer <token>`. Keep the token private and restrict network access with your firewall.
 
-## Verse Node pairing
+### Pair a node with LinuxVerse API
 
-The LinuxVerse API stores enrolled node identities in a Cloudflare Durable Object. Configure the API's one-time enrollment secret before pairing any host:
+The Worker source uses a Cloudflare Durable Object for node identities and heartbeats. Before pairing, deploy the Worker with its Durable Object migration and configure its enrollment secret:
 
 ```sh
 cd worker
 npx wrangler secret put NODE_ENROLLMENT_TOKEN
+npx wrangler deploy
 ```
 
-Use a long random value when prompted. Keep it private; it authorizes new node enrollments. The agent exchanges it once for a per-node credential, stored in the user's LinuxVerse config directory with owner-only permissions.
+When prompted, provide a long random secret. Do not commit it or paste it into public issues.
 
-On a Linux host, build or install the LinuxVerse CLI, then pair the node:
+On each Linux host, pair the agent:
 
 ```sh
 export LINUXVERSE_NODE_ENROLLMENT_TOKEN="your-enrollment-secret"
 linuxverse node connect
 ```
 
-The agent sends a heartbeat every 30 seconds. The Home API reports a node as online when its last heartbeat is less than 90 seconds old. After the first successful pairing, the saved per-node credential is reused; the enrollment secret is no longer needed.
+The agent exchanges the enrollment secret for a per-node credential and stores it in the user's config directory with owner-only file permissions. It sends a heartbeat every 30 seconds. The API considers a node online when its last heartbeat is less than 90 seconds old.
 
-The public Home status exposes aggregate node counts only. Node credentials are never returned by the registry API. Use HTTPS for API communication. Do not share enrollment secrets or the generated per-node credential.
+The public status API exposes aggregate counts only. It does not expose node credentials or host inventory. The enrollment secret is only needed for the first pairing; the saved per-node credential is used for subsequent heartbeats.
 
-## CLI commands
+## CLI reference
 
 ```sh
 linuxverse version
 linuxverse help
 linuxverse provider list
+linuxverse provider inspect incus CONTAINER_NAME
 linuxverse env list
 linuxverse env discover --provider incus
 linuxverse env discover --provider opennebula
 linuxverse env add --name dev --provider incus --reference my-container
-linuxverse env add --name cloud-dev --provider opennebula --reference 42
 linuxverse env inspect dev
+linuxverse node info
+linuxverse node connect
+linuxverse node serve
 linuxverse home
 ```
 
 ## Registry location
 
-- Linux: `$XDG_CONFIG_HOME/linuxverse/registry.json`, or `~/.config/linuxverse/registry.json`
+- Linux: `$XDG_CONFIG_HOME/linuxverse/registry.json`, or `~/.config/linuxverse/registry.json`.
 - Other platforms: the equivalent user config directory returned by Go's `os.UserConfigDir`.
+- Verse Node credentials: `<user-config-dir>/linuxverse/node.json`, created with owner-only permissions.
+
+## Official web platform
+
+The public interface is deployed on Cloudflare Pages:
+
+- Website: https://linuxverse.pages.dev
+- Home: https://linuxverse.pages.dev/home
+- Preview deployment: https://822b529e.linuxverse.pages.dev
+
+The independent Cloudflare Worker API is deployed at https://linuxverse-api.cristopheriguaran-7.workers.dev. Source endpoints include:
+
+- `GET /api/health`
+- `GET /api/status`
+- `GET /api/providers`
+- `POST /api/nodes/enroll`
+- `POST /api/nodes/heartbeat`
+- `GET /api/nodes/stats`
+
+The node endpoints require the configured enrollment secret or a per-node credential. The production Worker must be updated with the Durable Object migration and `NODE_ENROLLMENT_TOKEN` secret before pairing is available.
 
 ## Development
 
@@ -184,24 +221,17 @@ go test ./...
 go vet ./...
 ```
 
+## Roadmap
+
+1. Complete Core provider management and reliable environment import/synchronization.
+2. Add safe, capability-gated lifecycle operations for supported providers.
+3. Integrate NELRoot as an execution provider without coupling LinuxVerse Core to its internals.
+4. Connect Verse Node inventory and provider discovery to LinuxVerse Home.
+5. Design Verse Bridge authentication and service communication.
+6. Implement VerseFS and the Applications catalog.
+
+Lifecycle operations must remain disabled until each provider implements and tests its own explicit capabilities. LinuxVerse must never imply that a provider supports an operation it cannot safely perform.
+
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
-
-
-## Official web platform
-
-The Base44-designed web interface is maintained in `web/` and deployed to Cloudflare Pages.
-
-- Website: https://822b529e.linuxverse.pages.dev/
-- LinuxVerse Home: https://822b529e.linuxverse.pages.dev/home
-- Static build: `cd web && npm install && npm run build`
-- Build output: `web/dist`
-
-The independent Cloudflare Worker API lives in `worker/` and is deployed as `linuxverse-api.cristopheriguaran-7.workers.dev`. It currently exposes read-only catalog and health endpoints:
-
-- `GET /api/health`
-- `GET /api/status`
-- `GET /api/providers`
-
-Set `VITE_LINUXVERSE_API_URL` in the Pages build environment to the deployed API Worker origin. Provider connections, node pairing, and lifecycle operations are not enabled yet.
