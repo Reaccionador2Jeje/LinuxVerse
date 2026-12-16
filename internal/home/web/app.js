@@ -5,6 +5,7 @@ const form = document.querySelector("#environment-form");
 const errorBox = document.querySelector("#form-error");
 const saveButton = document.querySelector("#save-button");
 const toast = document.querySelector("#toast");
+const providerStatus = document.querySelector("#provider-status");
 
 function showToast(message) {
   toast.textContent = message;
@@ -31,6 +32,40 @@ function renderEnvironments(items) {
       <div class="env-info"><h3>${escapeHTML(item.name)}</h3><p>${escapeHTML(item.provider)} · ${escapeHTML(item.reference)}</p></div>
       <span class="env-tag">Registrado</span>
     </article>`).join("");
+}
+
+async function loadProviderStatus() {
+  try {
+    const response = await fetch("/api/providers");
+    if (!response.ok) throw new Error("No se pudo consultar el estado de los proveedores.");
+    const items = await response.json();
+    providerStatus.textContent = items.map(item => `${item.id}: ${item.available ? "disponible" : "no disponible"}`).join(" · ");
+  } catch (error) {
+    providerStatus.textContent = error.message;
+  }
+}
+
+async function syncProvider(provider, button) {
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = "Descubriendo…";
+  try {
+    const response = await fetch("/api/environments/sync", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({provider})
+    });
+    if (!response.ok) throw new Error(await response.text() || "No se pudo sincronizar el proveedor.");
+    const result = await response.json();
+    await loadEnvironments();
+loadProviderStatus();
+    showToast(`${provider}: ${result.imported} importados, ${result.skipped} ya registrados.`);
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = original;
+  }
 }
 
 async function loadEnvironments() {
@@ -83,6 +118,9 @@ form.addEventListener("submit", async event => {
     saveButton.textContent = "Guardar entorno";
   }
 });
+
+document.querySelector("#sync-incus").addEventListener("click", event => syncProvider("incus", event.currentTarget));
+document.querySelector("#sync-opennebula").addEventListener("click", event => syncProvider("opennebula", event.currentTarget));
 
 document.querySelectorAll(".nav-link").forEach(link => {
   link.addEventListener("click", () => {
