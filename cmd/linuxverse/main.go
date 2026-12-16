@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/home"
+	"github.com/Reaccionador2Jeje/LinuxVerse/internal/nodeagent"
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/provider"
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/registry"
 )
@@ -40,6 +42,8 @@ func run(args []string) error {
 		return runHome(args[1:])
 	case "provider":
 		return runProvider(args[1:])
+	case "node":
+		return runNode(args[1:])
 	default:
 		return fmt.Errorf("unknown command %q (run 'linuxverse help')", args[0])
 	}
@@ -54,6 +58,28 @@ func runHome(args []string) error {
 	fmt.Printf("LinuxVerse Home is available at http://%s\n", *addr)
 	fmt.Println("Press Ctrl+C to stop. This local server does not expose itself to your network.")
 	return home.ListenAndServe(*addr)
+}
+
+func runNode(args []string) error {
+	if len(args) == 0 || args[0] == "info" {
+		info := nodeagent.Inspect()
+		data, err := json.MarshalIndent(info, "", "  ")
+		if err != nil { return err }
+		fmt.Println(string(data))
+		return nil
+	}
+	if args[0] == "serve" {
+		fs := flag.NewFlagSet("node serve", flag.ContinueOnError)
+		addr := fs.String("addr", "127.0.0.1:8789", "Verse Node listen address")
+		token := fs.String("token", os.Getenv("LINUXVERSE_NODE_TOKEN"), "Bearer token (or set LINUXVERSE_NODE_TOKEN)")
+		if err := fs.Parse(args[1:]); err != nil { return err }
+		fmt.Printf("Verse Node Agent listening at http://%s\\n", *addr)
+		fmt.Println("Endpoints: GET /healthz, GET /v1/node")
+		if *token != "" { fmt.Println("Bearer-token authentication: enabled") }
+		if !nodeagent.IsLoopbackAddress(*addr) { fmt.Println("Warning: network interface exposed; keep the bearer token private.") }
+		return nodeagent.ListenAndServe(*addr, *token)
+	}
+	return fmt.Errorf("unknown node subcommand %q (available: info, serve)", args[0])
 }
 
 func runProvider(args []string) error {
