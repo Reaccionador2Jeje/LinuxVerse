@@ -86,6 +86,8 @@ Discover environments:
 ```sh
 linuxverse env discover --provider incus
 linuxverse env discover --provider opennebula
+linuxverse env sync --provider incus
+linuxverse env sync --provider opennebula
 ```
 
 Inspect a provider-owned environment directly:
@@ -97,7 +99,7 @@ linuxverse provider inspect opennebula VM_ID
 
 OpenNebula uses the official `onevm` CLI in JSON mode. Configure `ONE_XMLRPC` and `ONE_AUTH` (or the normal OpenNebula client configuration) before using its adapter. Keep the authentication file private and do not commit credentials to this repository.
 
-Discovery does not create, start, stop, delete, or modify machines. It also does not automatically import environments into the local registry.
+Discovery does not create, start, stop, delete, or modify machines. Use `env sync` to import discovered references into the local registry. Synchronization is idempotent for an already registered provider/reference pair, preserves metadata, and changes local registry metadata only; it never changes the provider-owned environment.
 
 ## LinuxVerse Home
 
@@ -180,6 +182,8 @@ linuxverse provider inspect incus CONTAINER_NAME
 linuxverse env list
 linuxverse env discover --provider incus
 linuxverse env discover --provider opennebula
+linuxverse env sync --provider incus
+linuxverse env sync --provider opennebula
 linuxverse env add --name dev --provider incus --reference my-container
 linuxverse env inspect dev
 linuxverse node info
