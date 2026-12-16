@@ -15,7 +15,7 @@ import (
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/registry"
 )
 
-const version = "0.2.0-dev"
+const version = "0.2.1-dev"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -209,12 +209,14 @@ Usage:
   linuxverse help
   linuxverse home [--addr 127.0.0.1:8787]
   linuxverse provider list
+  linuxverse node info
+  linuxverse node serve [--addr 127.0.0.1:8789] [--token TOKEN]
   linuxverse env list
   linuxverse env discover [--provider incus|opennebula]
   linuxverse env add --name NAME --provider PROVIDER --reference ID
   linuxverse env inspect NAME
 
-Provider discovery is read-only. Environment registration stores metadata only;
-provider execution and machine lifecycle controls are not implemented yet.
+Provider discovery and Verse Node reporting are read-only. The node agent exposes host metadata only;
+remote command execution and machine lifecycle controls are not implemented yet.
 `, version)
 }
