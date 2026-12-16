@@ -89,6 +89,7 @@ export function HomePage() {
   const connectedCount = catalog.filter(p => p.connection === "connected").length;
   const discoveryEnabled = capabilities.environmentDiscovery === true;
   const lifecycleEnabled = capabilities.lifecycleOperations === true;
+  const nodeStats = api.data?.nodes || { total: 0, online: 0, offline: 0 };
 
   return <main className="lv-home-shell">
     <aside className="lv-sidebar">
@@ -119,7 +120,7 @@ export function HomePage() {
         {api.state === "offline" && <div className="lv-api-warning"><b>No pudimos consultar LinuxVerse API.</b><span>{api.error || "Comprueba la conexión e inténtalo de nuevo."}</span></div>}
 
         <div className="lv-metric-grid">
-          <div className="lv-metric"><span>NODOS CONECTADOS</span><b>—</b><small>El registro de nodos aún no está habilitado</small></div>
+          <div className="lv-metric"><span>NODOS CONECTADOS</span><b>{nodeStats.online}</b><small>{nodeStats.total} registrados · {nodeStats.offline} desconectados</small></div>
           <div className="lv-metric"><span>PROVEEDORES</span><b>{catalog.length}</b><small>Integraciones en el catálogo</small></div>
           <div className="lv-metric"><span>PROVEEDORES CONECTADOS</span><b>{connectedCount}</b><small>Conexiones confirmadas por la API</small></div>
           <div className="lv-metric"><span>DESCUBRIMIENTO</span><b className={discoveryEnabled ? "lv-status-ready" : "lv-status-pending"}>{discoveryEnabled ? "ACTIVO" : "PENDIENTE"}</b><small>Detección de entornos remotos</small></div>
@@ -135,13 +136,13 @@ export function HomePage() {
           </article>)}
         </div>
 
-        <div className="lv-home-section-title" id="nodes"><div><span className="lv-eyebrow">VERSE NODES</span><h2>Nodos e infraestructura</h2></div><span className="lv-muted">Próxima etapa</span></div>
+        <div className="lv-home-section-title" id="nodes"><div><span className="lv-eyebrow">VERSE NODES</span><h2>Nodos e infraestructura</h2></div><span className="lv-muted">{nodeStats.total} registrados</span></div>
         <div className="lv-home-bottom-grid">
-          <article className="lv-empty-card"><div className="lv-empty-icon">⌘</div><span className="lv-eyebrow">NODE MANAGEMENT</span><h3>Conexión de nodos en desarrollo</h3><p>El agente seguro y el emparejamiento de nodos todavía no están implementados. No se muestran conexiones ficticias.</p><span className="lv-feature-state">NO DISPONIBLE TODAVÍA</span></article>
-          <article className="lv-empty-card"><div className="lv-empty-icon">⟷</div><span className="lv-eyebrow">CAPABILITIES</span><h3>Estado real de las funciones</h3><ul className="lv-capability-list"><li><span>Catálogo de proveedores</span><b className="lv-cap-on">ACTIVO</b></li><li><span>Conexiones de nodos</span><b>PENDIENTE</b></li><li><span>Descubrimiento</span><b>{discoveryEnabled ? "ACTIVO" : "PENDIENTE"}</b></li><li><span>Acciones de máquinas</span><b>{lifecycleEnabled ? "ACTIVO" : "PENDIENTE"}</b></li></ul></article>
+          <article className="lv-empty-card"><div className="lv-empty-icon">⌘</div><span className="lv-eyebrow">NODE MANAGEMENT</span><h3>Verse Node Registry</h3><p>El registro recibe emparejamientos autenticados y heartbeats. Los nodos se marcan desconectados si dejan de enviar señales durante 90 segundos.</p><span className="lv-feature-state">{nodeStats.online} ONLINE · {nodeStats.offline} OFFLINE</span></article>
+          <article className="lv-empty-card"><div className="lv-empty-icon">⟷</div><span className="lv-eyebrow">CAPABILITIES</span><h3>Estado real de las funciones</h3><ul className="lv-capability-list"><li><span>Catálogo de proveedores</span><b className="lv-cap-on">ACTIVO</b></li><li><span>Registro de nodos</span><b className="lv-cap-on">ACTIVO</b></li><li><span>Descubrimiento</span><b>{discoveryEnabled ? "ACTIVO" : "PENDIENTE"}</b></li><li><span>Acciones de máquinas</span><b>{lifecycleEnabled ? "ACTIVO" : "PENDIENTE"}</b></li></ul></article>
         </div>
 
-        <div className="lv-home-disclaimer">LinuxVerse Home está en vista previa. La API entrega el catálogo y el estado del servicio; aún no ejecuta acciones sobre máquinas ni conecta infraestructura real.</div>
+        <div className="lv-home-disclaimer">LinuxVerse Home muestra el registro y la disponibilidad de Verse Nodes. La ejecución remota, el descubrimiento de entornos y las acciones sobre máquinas siguen deshabilitados.</div>
         <div className="lv-api-meta"><span>API: {API_BASE || "no configurada"}</span><span>{api.checkedAt ? `Última comprobación: ${api.checkedAt.toLocaleTimeString()}` : "Esperando primera comprobación"}</span></div>
         <footer className="lv-home-footer"><a href="/">← Volver al sitio de LinuxVerse</a><span>LinuxVerse Core · AtDev Dev</span></footer>
       </div>
