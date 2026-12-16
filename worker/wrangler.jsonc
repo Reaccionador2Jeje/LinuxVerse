@@ -2,5 +2,13 @@
   "$schema": "https://developers.cloudflare.com/workers/wrangler/config-schema.json",
   "name": "linuxverse-api",
   "main": "src/index.js",
-  "compatibility_date": "2026-12-14"
+  "compatibility_date": "2026-12-14",
+  "durable_objects": {
+    "bindings": [
+      { "name": "NODE_REGISTRY", "class_name": "NodeRegistry" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1-node-registry", "new_sqlite_classes": ["NodeRegistry"] }
+  ]
 }
