@@ -138,8 +138,8 @@ Apache-2.0. See [LICENSE](LICENSE).
 
 The Base44-designed web interface is maintained in `web/` and deployed to Cloudflare Pages.
 
-- Website: `/`
-- LinuxVerse Home: `/home`
+- Website: https://822b529e.linuxverse.pages.dev/
+- LinuxVerse Home: https://822b529e.linuxverse.pages.dev/home
 - Static build: `cd web && npm install && npm run build`
 - Build output: `web/dist`
 
