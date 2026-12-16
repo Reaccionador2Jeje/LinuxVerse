@@ -6,6 +6,8 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 	"strings"
 	"time"
 
@@ -67,6 +69,15 @@ func runNode(args []string) error {
 		if err != nil { return err }
 		fmt.Println(string(data))
 		return nil
+	}
+	if args[0] == "connect" {
+		fs := flag.NewFlagSet("node connect", flag.ContinueOnError)
+		api := fs.String("api", "https://linuxverse-api.cristopheriguaran-7.workers.dev", "LinuxVerse API base URL")
+		enrollment := fs.String("enrollment-token", os.Getenv("LINUXVERSE_NODE_ENROLLMENT_TOKEN"), "One-time enrollment token (or set LINUXVERSE_NODE_ENROLLMENT_TOKEN)")
+		if err := fs.Parse(args[1:]); err != nil { return err }
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+		defer stop()
+		return nodeagent.Connect(ctx, *api, *enrollment)
 	}
 	if args[0] == "serve" {
 		fs := flag.NewFlagSet("node serve", flag.ContinueOnError)
