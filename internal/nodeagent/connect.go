@@ -37,6 +37,9 @@ func Connect(ctx context.Context, apiURL, enrollmentToken string) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) { return err }
 	client := &http.Client{Timeout: 12 * time.Second}
 
+	if creds.NodeID != "" && (creds.Token == "" || creds.APIURL == "") {
+		return errors.New("saved Verse Node credentials are incomplete; remove the local node.json file and pair again")
+	}
 	if creds.NodeID == "" || creds.APIURL != apiURL {
 		if enrollmentToken == "" { return errors.New("enrollment token is required for first-time node pairing") }
 		payload, _ := json.Marshal(map[string]string{
@@ -47,10 +50,16 @@ func Connect(ctx context.Context, apiURL, enrollmentToken string) error {
 		req.Header.Set("Authorization", "Bearer "+enrollmentToken)
 		res, err := client.Do(req)
 		if err != nil { return fmt.Errorf("enroll node: %w", err) }
-		defer res.Body.Close()
-		if res.StatusCode != http.StatusCreated { return fmt.Errorf("enrollment rejected: HTTP %d", res.StatusCode) }
+		if res.StatusCode != http.StatusCreated {
+			res.Body.Close()
+			return fmt.Errorf("enrollment rejected: HTTP %d", res.StatusCode)
+		}
 		var result enrollment
-		if err := json.NewDecoder(res.Body).Decode(&result); err != nil { return fmt.Errorf("decode enrollment response: %w", err) }
+		if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+			res.Body.Close()
+			return fmt.Errorf("decode enrollment response: %w", err)
+		}
+		res.Body.Close()
 		if result.NodeID == "" || result.Token == "" { return errors.New("API returned incomplete node credentials") }
 		creds = credentials{APIURL: apiURL, NodeID: result.NodeID, Token: result.Token}
 		if err := saveCredentials(statePath, creds); err != nil { return err }
@@ -66,7 +75,7 @@ func Connect(ctx context.Context, apiURL, enrollmentToken string) error {
 			fmt.Printf("Verse Node %s: heartbeat accepted\n", creds.NodeID)
 		}
 		select {
-		case <-ctx.Done(): return ctx.Err()
+		case <-ctx.Done(): return nil
 		case <-ticker.C:
 		}
 	}
@@ -101,6 +110,7 @@ func loadCredentials(path string) (credentials, error) {
 
 func saveCredentials(path string, value credentials) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil { return fmt.Errorf("create node config directory: %w", err) }
+	if err := os.Chmod(filepath.Dir(path), 0o700); err != nil { return fmt.Errorf("secure node config directory: %w", err) }
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil { return err }
 	tmp := path + ".tmp"
