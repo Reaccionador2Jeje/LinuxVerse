@@ -172,9 +172,76 @@ func runEnvDiscover(args []string) error {
 	return nil
 }
 
+func runEnvSync(store *registry.Store, args []string) error {
+	fs := flag.NewFlagSet("env sync", flag.ContinueOnError)
+	name := fs.String("provider", "incus", "Provider to synchronize (incus or opennebula)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	manager, err := providerManager()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	discovered, err := manager.Discover(ctx, *name)
+	if err != nil {
+		return err
+	}
+	existing, err := store.List()
+	if err != nil {
+		return err
+	}
+
+	imported, skipped := 0, 0
+	for _, item := range discovered {
+		alreadyRegistered := false
+		for _, current := range existing {
+			if strings.EqualFold(current.Provider, *name) && current.Reference == item.ID {
+				alreadyRegistered = true
+				break
+			}
+		}
+		if alreadyRegistered {
+			skipped++
+			continue
+		}
+
+		displayName := strings.TrimSpace(item.Name)
+		if displayName == "" {
+			displayName = item.ID
+		}
+		nameTaken := func(candidate string) bool {
+			for _, current := range existing {
+				if strings.EqualFold(current.Name, candidate) {
+					return true
+				}
+			}
+			return false
+		}
+		if nameTaken(displayName) {
+			displayName = *name + "/" + displayName
+		}
+		if nameTaken(displayName) {
+			displayName += " (" + item.ID + ")"
+		}
+		entry := registry.Environment{
+			Name: displayName, Provider: *name, Reference: item.ID, Metadata: item.Metadata,
+		}
+		if err := store.Add(entry); err != nil {
+			return fmt.Errorf("register discovered environment %q: %w", item.Name, err)
+		}
+		existing = append(existing, entry)
+		imported++
+	}
+	fmt.Printf("Synchronization complete for %s: %d imported, %d already registered.\n", *name, imported, skipped)
+	fmt.Println("Only local metadata was changed; provider environments were not modified.")
+	return nil
+}
+
 func runEnv(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("expected env subcommand: list, discover, add, inspect")
+		return fmt.Errorf("expected env subcommand: list, discover, sync, add, inspect")
 	}
 	path, err := registry.DefaultPath()
 	if err != nil {
@@ -188,6 +255,8 @@ func runEnv(args []string) error {
 	switch args[0] {
 	case "discover":
 		return runEnvDiscover(args[1:])
+	case "sync", "import":
+		return runEnvSync(store, args[1:])
 	case "list", "ls":
 		items, err := store.List()
 		if err != nil {
@@ -254,6 +323,7 @@ Usage:
   linuxverse node serve [--addr 127.0.0.1:8789] [--token TOKEN]
   linuxverse env list
   linuxverse env discover [--provider incus|opennebula]
+  linuxverse env sync [--provider incus|opennebula]
   linuxverse env add --name NAME --provider PROVIDER --reference ID
   linuxverse env inspect NAME
 
