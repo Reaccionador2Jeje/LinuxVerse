@@ -7,10 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/Reaccionador2Jeje/LinuxVerse/internal/core"
+	"github.com/Reaccionador2Jeje/LinuxVerse/internal/provider"
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/registry"
 )
 
@@ -19,6 +22,7 @@ var assets embed.FS
 
 type Server struct {
 	registry *registry.Store
+	core     *core.Engine
 }
 
 func New() (*Server, error) {
@@ -30,7 +34,15 @@ func New() (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{registry: store}, nil
+	manager, err := provider.NewManager(provider.Incus{}, provider.OpenNebula{})
+	if err != nil {
+		return nil, err
+	}
+	engine, err := core.New(manager, store)
+	if err != nil {
+		return nil, err
+	}
+	return &Server{registry: store, core: engine}, nil
 }
 
 func (s *Server) Handler() http.Handler {
@@ -41,6 +53,9 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/health", s.health)
 	mux.HandleFunc("/api/environments", s.environments)
+	mux.HandleFunc("/api/providers", s.providers)
+	mux.HandleFunc("/api/discover", s.discover)
+	mux.HandleFunc("/api/environments/sync", s.syncEnvironments)
 	fileServer := http.FileServer(http.FS(webAssets))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
@@ -64,6 +79,78 @@ func (s *Server) health(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "product": "LinuxVerse Home"})
+}
+
+func (s *Server) providers(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if s.core == nil {
+		http.Error(w, "provider manager unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+	defer cancel()
+	writeJSON(w, http.StatusOK, s.core.ProviderStatus(ctx))
+}
+
+func (s *Server) discover(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", http.MethodGet)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if s.core == nil {
+		http.Error(w, "provider manager unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	providerID := strings.TrimSpace(r.URL.Query().Get("provider"))
+	if providerID == "" {
+		http.Error(w, "provider query parameter is required", http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	items, err := s.core.Discover(ctx, providerID)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"provider": providerID, "environments": items})
+}
+
+func (s *Server) syncEnvironments(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if s.core == nil {
+		http.Error(w, "provider manager unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4*1024)
+	var input struct {
+		Provider string `json:"provider"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		http.Error(w, "invalid JSON request", http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(input.Provider) == "" {
+		http.Error(w, "provider is required", http.StatusBadRequest)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	result, err := s.core.Sync(ctx, input.Provider)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
 }
 
 func (s *Server) environments(w http.ResponseWriter, r *http.Request) {
@@ -133,6 +220,14 @@ func securityHeaders(next http.Handler) http.Handler {
 func ListenAndServe(addr string) error {
 	if strings.TrimSpace(addr) == "" {
 		return fmt.Errorf("listen address cannot be empty")
+	}
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("invalid listen address %q: %w", addr, err)
+	}
+	ip := net.ParseIP(host)
+	if !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
+		return fmt.Errorf("LinuxVerse Home only accepts loopback addresses; use 127.0.0.1:8787 or localhost:8787")
 	}
 	server, err := New()
 	if err != nil {
