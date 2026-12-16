@@ -229,10 +229,9 @@ go vet ./...
 
 1. Complete Core provider management and reliable environment import/synchronization.
 2. Add safe, capability-gated lifecycle operations for supported providers.
-3. Integrate NELRoot as an execution provider without coupling LinuxVerse Core to its internals.
-4. Connect Verse Node inventory and provider discovery to LinuxVerse Home.
-5. Design Verse Bridge authentication and service communication.
-6. Implement VerseFS and the Applications catalog.
+3. Connect Verse Node inventory and provider discovery to LinuxVerse Home.
+4. Design Verse Bridge authentication and service communication.
+5. Implement VerseFS and the Applications catalog.
 
 Lifecycle operations must remain disabled until each provider implements and tests its own explicit capabilities. LinuxVerse must never imply that a provider supports an operation it cannot safely perform.
 
