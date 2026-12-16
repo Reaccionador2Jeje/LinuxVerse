@@ -73,7 +73,7 @@ func runNode(args []string) error {
 		addr := fs.String("addr", "127.0.0.1:8789", "Verse Node listen address")
 		token := fs.String("token", os.Getenv("LINUXVERSE_NODE_TOKEN"), "Bearer token (or set LINUXVERSE_NODE_TOKEN)")
 		if err := fs.Parse(args[1:]); err != nil { return err }
-		fmt.Printf("Verse Node Agent listening at http://%s\\n", *addr)
+		fmt.Printf("Verse Node Agent listening at http://%s\n", *addr)
 		fmt.Println("Endpoints: GET /healthz, GET /v1/node")
 		if *token != "" { fmt.Println("Bearer-token authentication: enabled") }
 		if !nodeagent.IsLoopbackAddress(*addr) { fmt.Println("Warning: network interface exposed; keep the bearer token private.") }
