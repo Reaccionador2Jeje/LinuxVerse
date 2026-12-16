@@ -8,7 +8,7 @@ LinuxVerse is a provider-agnostic control plane. It discovers and organizes envi
 
 LinuxVerse is under active development. The current source includes:
 
-- LinuxVerse Core provider contract and unified Provider Manager.
+- LinuxVerse Core coordination engine, provider contract, and unified Provider Manager.
 - Incus and OpenNebula read-only discovery and inspection adapters.
 - Local JSON environment registry shared by the CLI and LinuxVerse Home.
 - LinuxVerse Home local dashboard.
@@ -117,7 +117,7 @@ Use another local port:
 linuxverse home --addr 127.0.0.1:9000
 ```
 
-Home and the CLI share the local environment registry. Registering an environment stores metadata only; it does not create, start, stop, or modify a machine.
+Home and the CLI share the local environment registry. Home can check provider availability and synchronize existing Incus/OpenNebula environments into that registry. Synchronization is idempotent and changes local metadata only; it does not create, start, stop, or modify a provider-owned machine. The local Home server only binds to loopback addresses.
 
 ## Verse Nodes
 
