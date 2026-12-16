@@ -115,6 +115,7 @@ func saveCredentials(path string, value credentials) error {
 	if err != nil { return err }
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil { return err }
+	if err := os.Chmod(tmp, 0o600); err != nil { _ = os.Remove(tmp); return err }
 	if err := os.Rename(tmp, path); err != nil { _ = os.Remove(tmp); return err }
 	return nil
 }
