@@ -58,7 +58,6 @@ async function syncProvider(provider, button) {
     if (!response.ok) throw new Error(await response.text() || "No se pudo sincronizar el proveedor.");
     const result = await response.json();
     await loadEnvironments();
-loadProviderStatus();
     showToast(`${provider}: ${result.imported} importados, ${result.skipped} ya registrados.`);
   } catch (error) {
     showToast(error.message);
@@ -130,3 +129,4 @@ document.querySelectorAll(".nav-link").forEach(link => {
 });
 
 loadEnvironments();
+loadProviderStatus();
