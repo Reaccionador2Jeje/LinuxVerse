@@ -96,6 +96,7 @@ Check detected providers and discover existing environments:
 ```sh
 linuxverse provider list
 linuxverse node info
+linuxverse node connect
 linuxverse node serve
 linuxverse env discover --provider incus
 linuxverse env discover --provider opennebula
@@ -132,6 +133,28 @@ linuxverse node serve --addr 0.0.0.0:8789
 ```
 
 Requests to the agent must then include `Authorization: Bearer <token>`. Keep the token private and restrict network access with your firewall. This initial agent reports node information only; pairing with LinuxVerse Home/Core and remote lifecycle operations are subsequent milestones.
+
+## Verse Node pairing
+
+The LinuxVerse API stores enrolled node identities in a Cloudflare Durable Object. Configure the API's one-time enrollment secret before pairing any host:
+
+```sh
+cd worker
+npx wrangler secret put NODE_ENROLLMENT_TOKEN
+```
+
+Use a long random value when prompted. Keep it private; it authorizes new node enrollments. The agent exchanges it once for a per-node credential, stored in the user's LinuxVerse config directory with owner-only permissions.
+
+On a Linux host, build or install the LinuxVerse CLI, then pair the node:
+
+```sh
+export LINUXVERSE_NODE_ENROLLMENT_TOKEN="your-enrollment-secret"
+linuxverse node connect
+```
+
+The agent sends a heartbeat every 30 seconds. The Home API reports a node as online when its last heartbeat is less than 90 seconds old. After the first successful pairing, the saved per-node credential is reused; the enrollment secret is no longer needed.
+
+The public Home status exposes aggregate node counts only. Node credentials are never returned by the registry API. Use HTTPS for API communication. Do not share enrollment secrets or the generated per-node credential.
 
 ## CLI commands
 
