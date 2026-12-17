@@ -34,6 +34,15 @@
         <div><span class="eyebrow">PROVIDER MANAGER</span><h3>Sincronizar proveedores</h3><p>Descubre entornos existentes e importa sus referencias al registro local.</p><span id="provider-status" class="provider-status">Comprobando proveedores…</span></div>
         <div class="provider-sync-actions"><button class="secondary-button" id="sync-incus">↻ Sincronizar Incus</button><button class="secondary-button" id="sync-opennebula">↻ Sincronizar OpenNebula</button></div>
       </div>
+      <div class="provider-sync node-inventory">
+        <div><span class="eyebrow">VERSE NODE REGISTRY</span><h3>Inventario de nodos</h3><p id="node-inventory-status">Consultando el registro central…</p></div>
+        <div class="provider-sync-actions node-inventory-stats">
+          <span><strong id="node-total">—</strong> registrados</span>
+          <span><strong id="node-online">—</strong> en línea</span>
+          <span><strong id="node-incus">—</strong> con Incus</span>
+          <span><strong id="node-opennebula">—</strong> con OpenNebula</span>
+        </div>
+      </div>
       <div class="environment-grid" id="environment-list"><div class="empty-state"><div class="empty-icon">🌌</div><h3>Tu espacio está listo</h3><p>Aún no has registrado entornos. Puedes añadir uno cuando tengas un proveedor configurado.</p><button class="text-button" id="empty-add">＋ Registrar mi primer entorno</button></div></div>
       <p class="notice"><strong>Nota:</strong> añadir un entorno registra sus datos en LinuxVerse. Las acciones disponibles dependen del proveedor. Detener, reiniciar y apagar requieren confirmación.</p>
     </section>
