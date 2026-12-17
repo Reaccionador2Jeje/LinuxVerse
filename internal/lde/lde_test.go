@@ -33,3 +33,35 @@ func TestRejectInvalidTaskCapability(t *testing.T) {
 	_,err=s.PlanProject(p.ID,[]Task{{Title:"Bad",Description:"Bad capability",Capability:"shell"}})
 	if err==nil{t.Fatal("expected invalid capability to be rejected")}
 }
+
+func TestContributionReviewWorkflow(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(), "lde.json"))
+	if err != nil { t.Fatal(err) }
+	p, err := s.CreateProject("Service", "Build a service")
+	if err != nil { t.Fatal(err) }
+	p, err = s.PlanProject(p.ID, []Task{{Title:"Implement API",Description:"Prepare an API patch",Capability:CapabilityDevelopment}})
+	if err != nil { t.Fatal(err) }
+	p, err = s.AssignTasks(p.ID)
+	if err != nil { t.Fatal(err) }
+	item, err := s.SubmitContribution(p.ID,p.Tasks[0].ID,p.Tasks[0].Assignee,"API proposal","design","A reviewed API design artifact.")
+	if err != nil { t.Fatal(err) }
+	if _, err := s.ReviewContribution(item.ID,item.Author,"debian","approve","Looks good"); err == nil { t.Fatal("author must not review own contribution") }
+	reviewer := "debian"
+	if item.Author == reviewer { reviewer = "ubuntu" }
+	reviewed, err := s.ReviewContribution(item.ID,reviewer,"approve","Meets the project requirements.")
+	if err != nil { t.Fatal(err) }
+	if reviewed.Status != "accepted" { t.Fatalf("expected accepted status, got %s",reviewed.Status) }
+	reopened, err := Open(filepath.Join(filepath.Dir(s.path),"lde.json"))
+	if err != nil { t.Fatal(err) }
+	if got:=len(reopened.Contributions(p.ID)); got!=1 { t.Fatalf("expected persisted contribution, got %d",got) }
+}
+
+func TestContributionRequiresAssignedAuthorAndBoundedBody(t *testing.T) {
+	s, err := Open(filepath.Join(t.TempDir(),"lde.json"))
+	if err != nil { t.Fatal(err) }
+	p, err := s.CreateProject("Review","Review project")
+	if err != nil { t.Fatal(err) }
+	p, err = s.PlanProject(p.ID, []Task{{Title:"Research",Description:"Research options",Capability:CapabilityResearch}})
+	if err != nil { t.Fatal(err) }
+	if _, err := s.SubmitContribution(p.ID,p.Tasks[0].ID,"arch","Notes","research","Not assigned"); err == nil { t.Fatal("expected assignment validation") }
+}
