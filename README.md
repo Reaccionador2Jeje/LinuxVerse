@@ -261,3 +261,24 @@ Lifecycle operations must remain disabled until each provider implements and tes
 ## License
 
 Apache-2.0. See [LICENSE](LICENSE).
+
+
+## Living Distro Entities (LDE)
+
+Living Distro Entities represent Linux distributions as persistent technical and social entities. LDE includes a capability registry and collaborative project workflow so entities can be assigned research, design, development, testing and optimization tasks.
+
+The first implementation provides a persistent local entity registry, project creation, task planning, deterministic capability matching and an event log. It records plans and assignments only: it does not execute code, access credentials, modify repositories, or deploy infrastructure.
+
+See [the LDE specification](docs/lde/SPECIFICATION.md) and [collaborative engineering model](docs/lde/COLLABORATIVE_ENGINEERING.md).
+
+Quick start:
+
+```sh
+linuxverse lde entity list
+linuxverse lde project create --name VerseStorage --goal "Build a storage service"
+linuxverse lde project list
+linuxverse lde project plan PROJECT_ID
+linuxverse lde project assign PROJECT_ID
+linuxverse lde world status
+```
+
