@@ -10,8 +10,7 @@ import (
 	"strings"
 )
 
-// OpenNebula adapts the official OpenNebula CLI. It is intentionally read-only:
-// this adapter discovers and inspects VMs but never changes their state.
+// OpenNebula adapts the official CLI for discovery, inspection, and declared lifecycle actions.
 type OpenNebula struct {
 	Binary string
 }
