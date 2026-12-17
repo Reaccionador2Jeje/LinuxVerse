@@ -22,6 +22,7 @@ function escapeHTML(value) {
 }
 
 function renderEnvironments(items) {
+  environmentItems = items;
   count.textContent = items.length;
   if (!items.length) {
     list.innerHTML = '<div class="empty-state"><div class="empty-icon">🌌</div><h3>Tu espacio está listo</h3><p>Aún no has registrado entornos. Puedes añadir uno cuando tengas un proveedor configurado.</p><button class="text-button" id="empty-add">＋ Registrar mi primer entorno</button></div>';
@@ -49,7 +50,9 @@ async function loadProviderStatus() {
     const response = await fetch("/api/providers");
     if (!response.ok) throw new Error("No se pudo consultar el estado de los proveedores.");
     const items = await response.json();
+    providerActions = Object.fromEntries(items.map(item => [item.id, item.actions || []]));
     providerStatus.textContent = items.map(item => `${item.id}: ${item.available ? "disponible" : "no disponible"}`).join(" · ");
+    renderEnvironments(environmentItems);
   } catch (error) {
     providerStatus.textContent = error.message;
   }
