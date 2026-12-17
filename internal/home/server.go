@@ -57,6 +57,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/api/providers", s.providers)
 	mux.HandleFunc("/api/discover", s.discover)
 	mux.HandleFunc("/api/environments/sync", s.syncEnvironments)
+	mux.HandleFunc("/api/environments/action", s.environmentAction)
 	fileServer := http.FileServer(http.FS(webAssets))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/" {
@@ -152,6 +153,53 @@ func (s *Server) syncEnvironments(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, result)
+}
+
+func (s *Server) environmentAction(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if s.core == nil {
+		http.Error(w, "provider manager unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 4*1024)
+	var input struct {
+		Environment string         `json:"environment"`
+		Action      provider.Action `json:"action"`
+		Confirm     bool           `json:"confirm"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+		http.Error(w, "invalid JSON request", http.StatusBadRequest)
+		return
+	}
+	switch input.Action {
+	case provider.ActionStart, provider.ActionStop, provider.ActionRestart,
+		provider.ActionResume, provider.ActionShutdown, provider.ActionReboot:
+	default:
+		http.Error(w, "unsupported lifecycle action", http.StatusBadRequest)
+		return
+	}
+	switch input.Action {
+	case provider.ActionStop, provider.ActionRestart, provider.ActionShutdown, provider.ActionReboot:
+		if !input.Confirm {
+			http.Error(w, "this operation may interrupt workloads; explicit confirmation is required", http.StatusBadRequest)
+			return
+		}
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	defer cancel()
+	item, err := s.core.Perform(ctx, input.Action, input.Environment)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status": "accepted", "environment": item.Name, "provider": item.Provider,
+		"reference": item.Reference, "action": input.Action,
+	})
 }
 
 func (s *Server) environments(w http.ResponseWriter, r *http.Request) {
