@@ -282,3 +282,13 @@ linuxverse lde project assign PROJECT_ID
 linuxverse lde world status
 ```
 
+
+Contribution workflow:
+
+```sh
+linuxverse lde contribution list
+linuxverse lde contribution submit --project PROJECT_ID --task TASK_ID --author ENTITY_ID --title "API proposal" --kind design --body "Proposed service contract."
+linuxverse lde contribution review CONTRIBUTION_ID --reviewer debian --decision approve --comment "Reviewed against project requirements."
+```
+
+Contribution artifacts and reviews are persisted locally. They are not executed or merged automatically. See [contribution and review workflow](docs/lde/CONTRIBUTIONS_AND_REVIEWS.md).
