@@ -70,10 +70,10 @@ The Core Provider Manager is the common entry point for all provider adapters. I
 
 Current adapters:
 
-| Provider | Purpose | Current support |
-|---|---|---|
-| Incus | System containers and virtual machines | Discover and inspect (read-only) |
-| OpenNebula | Cloud and virtual machines | Discover and inspect (read-only) |
+| Provider | Purpose | Discovery | Lifecycle actions |
+|---|---|---|---|
+| Incus | System containers and virtual machines | Discover and inspect | Start, stop, restart |
+| OpenNebula | Cloud and virtual machines | Discover and inspect | Resume, shutdown, reboot |
 
 Check provider availability:
 
