@@ -9,13 +9,13 @@ LinuxVerse is a provider-agnostic control plane. It discovers and organizes envi
 LinuxVerse is under active development. The current source includes:
 
 - LinuxVerse Core coordination engine, provider contract, and unified Provider Manager.
-- Incus and OpenNebula read-only discovery and inspection adapters.
+- Incus and OpenNebula discovery, inspection, and capability-gated lifecycle adapters.
 - Local JSON environment registry shared by the CLI and LinuxVerse Home.
 - LinuxVerse Home local dashboard.
 - Verse Node Agent host inspection, secure enrollment, and heartbeat reporting.
 - Cloudflare Worker API and Durable Object node registry source.
 
-Provider discovery and node reporting are read-only. Remote shell access, provider lifecycle operations, Verse Bridge, VerseFS, and the Applications catalog are not implemented yet. The Worker pairing source also requires its Durable Object migration and enrollment secret to be deployed before public node pairing can work.
+Provider discovery is read-only. Incus and OpenNebula lifecycle actions are implemented through explicit provider capabilities. Remote shell access, Verse Bridge, VerseFS, and the Applications catalog are not implemented yet. The Worker pairing source also requires its Durable Object migration and enrollment secret to be deployed before public node pairing can work.
 
 ## Components
 
@@ -99,7 +99,30 @@ linuxverse provider inspect opennebula VM_ID
 
 OpenNebula uses the official `onevm` CLI in JSON mode. Configure `ONE_XMLRPC` and `ONE_AUTH` (or the normal OpenNebula client configuration) before using its adapter. Keep the authentication file private and do not commit credentials to this repository.
 
-Discovery does not create, start, stop, delete, or modify machines. Use `env sync` to import discovered references into the local registry. Synchronization is idempotent for an already registered provider/reference pair, preserves metadata, and changes local registry metadata only; it never changes the provider-owned environment.
+Discovery does not modify machines. Use `env sync` to import discovered references into the local registry. Synchronization is idempotent for an already registered provider/reference pair, preserves metadata, and changes local registry metadata only.
+
+Inspect declared operations:
+
+```sh
+linuxverse provider capabilities incus
+linuxverse provider capabilities opennebula
+```
+
+Lifecycle operations resolve an environment by its registered local name or ID, verify that the provider declares the requested capability, check provider availability, and validate the provider-side reference before dispatch. Available commands:
+
+```sh
+# Incus
+linuxverse env start dev-container
+linuxverse env stop --yes dev-container
+linuxverse env restart --yes dev-container
+
+# OpenNebula
+linuxverse env resume test-vm
+linuxverse env shutdown --yes test-vm
+linuxverse env reboot --yes test-vm
+```
+
+The `--yes` flag is mandatory for stop, restart, shutdown, and reboot because these operations can interrupt workloads. LinuxVerse does not expose VM deletion or arbitrary remote command execution. A successful CLI response means the provider accepted the request; check the provider's actual status to verify completion.
 
 ## LinuxVerse Home
 
@@ -117,7 +140,7 @@ Use another local port:
 linuxverse home --addr 127.0.0.1:9000
 ```
 
-Home and the CLI share the local environment registry. Home can check provider availability and synchronize existing Incus/OpenNebula environments into that registry. Synchronization is idempotent and changes local metadata only; it does not create, start, stop, or modify a provider-owned machine. The local Home server only binds to loopback addresses.
+Home and the CLI share the local environment registry. Home can check provider availability and synchronize existing Incus/OpenNebula environments into that registry. Synchronization is idempotent and changes local metadata only; it does not create, start, stop, or modify a provider-owned machine. The local Home server only binds to loopback addresses. It displays provider-specific lifecycle buttons; disruptive actions require an additional confirmation.
 
 ## Verse Nodes
 
