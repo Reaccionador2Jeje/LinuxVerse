@@ -434,7 +434,7 @@ func runLDE(args []string) error {
 			items := store.Contributions(projectID)
 			if len(items) == 0 { fmt.Println("No contributions recorded."); return nil }
 			for _, item := range items {
-				fmt.Printf("%s  %-18s %-14s %-10s %s\\n", item.ID, item.Status, item.Author, item.Kind, item.Title)
+				fmt.Printf("%s  %-18s %-14s %-10s %s\n", item.ID, item.Status, item.Author, item.Kind, item.Title)
 			}
 			return nil
 		}
@@ -450,7 +450,7 @@ func runLDE(args []string) error {
 			if err := fs.Parse(args[2:]); err != nil { return err }
 			item, err := store.SubmitContribution(*projectID,*taskID,*author,*title,*kind,*body)
 			if err != nil { return err }
-			fmt.Printf("Submitted %s (%s). Awaiting independent review.\\n", item.ID,item.Status)
+			fmt.Printf("Submitted %s (%s). Awaiting independent review.\n", item.ID,item.Status)
 			return nil
 		case "review":
 			fs := flag.NewFlagSet("lde contribution review", flag.ContinueOnError)
@@ -461,7 +461,7 @@ func runLDE(args []string) error {
 			if fs.NArg()!=1 { return fmt.Errorf("usage: linuxverse lde contribution review CONTRIBUTION_ID --reviewer ENTITY --decision DECISION --comment TEXT") }
 			item, err := store.ReviewContribution(fs.Arg(0),*reviewer,*decision,*comment)
 			if err != nil { return err }
-			fmt.Printf("Contribution %s: %s (reviewed by %s).\\n",item.ID,item.Status,item.Reviewer)
+			fmt.Printf("Contribution %s: %s (reviewed by %s).\n",item.ID,item.Status,item.Reviewer)
 			fmt.Println("Review is recorded as metadata; no repository was changed and no code was executed.")
 			return nil
 		default:
