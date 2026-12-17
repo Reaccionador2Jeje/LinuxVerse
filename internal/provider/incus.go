@@ -24,6 +24,38 @@ type incusInstance struct {
 
 func (p Incus) Name() string { return "incus" }
 
+func (p Incus) Actions() []Action {
+	return []Action{ActionStart, ActionStop, ActionRestart}
+}
+
+func (p Incus) Perform(ctx context.Context, action Action, reference string) error {
+	reference = strings.TrimSpace(reference)
+	if reference == "" {
+		return errors.New("Incus instance name cannot be empty")
+	}
+	var args []string
+	switch action {
+	case ActionStart:
+		args = []string{"start", reference}
+	case ActionStop:
+		args = []string{"stop", reference}
+	case ActionRestart:
+		args = []string{"restart", reference}
+	default:
+		return fmt.Errorf("%w: incus does not support %q", ErrUnsupportedAction, action)
+	}
+	cmd := exec.CommandContext(ctx, p.binary(), args...)
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		message := strings.TrimSpace(string(output))
+		if message != "" {
+			return fmt.Errorf("Incus command failed: %s", message)
+		}
+		return fmt.Errorf("run Incus %s: %w", action, err)
+	}
+	return nil
+}
+
 func (p Incus) binary() string {
 	if strings.TrimSpace(p.Binary) != "" {
 		return p.Binary
