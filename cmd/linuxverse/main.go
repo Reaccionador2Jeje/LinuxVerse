@@ -374,11 +374,11 @@ func runLDE(args []string) error {
 	case "entity", "entities":
 		if len(args) < 2 || args[1] == "list" {
 			entities := store.Entities()
-			fmt.Printf("%-12s %-18s %-12s %s\\n", "ID", "NAME", "FAMILY", "CAPABILITIES")
+			fmt.Printf("%-12s %-18s %-12s %s\n", "ID", "NAME", "FAMILY", "CAPABILITIES")
 			for _, e := range entities {
 				caps := make([]string, len(e.Capabilities))
 				for i, cap := range e.Capabilities { caps[i] = string(cap) }
-				fmt.Printf("%-12s %-18s %-12s %s\\n", e.ID, e.Name, e.Family, strings.Join(caps, ", "))
+				fmt.Printf("%-12s %-18s %-12s %s\n", e.ID, e.Name, e.Family, strings.Join(caps, ", "))
 			}
 			return nil
 		}
@@ -393,7 +393,7 @@ func runLDE(args []string) error {
 			projects := store.Projects()
 			if len(projects) == 0 { fmt.Println("No collaborative projects."); return nil }
 			for _, p := range projects {
-				fmt.Printf("%s  %-12s  %s  (%d tasks)\\n", p.ID, p.Status, p.Name, len(p.Tasks))
+				fmt.Printf("%s  %-12s  %s  (%d tasks)\n", p.ID, p.Status, p.Name, len(p.Tasks))
 			}
 			return nil
 		}
@@ -404,7 +404,7 @@ func runLDE(args []string) error {
 			goal := fs.String("goal", "", "Project goal")
 			if err := fs.Parse(args[2:]); err != nil { return err }
 			p, err := store.CreateProject(*name, *goal); if err != nil { return err }
-			fmt.Printf("Created project %s: %s\\n", p.ID, p.Name)
+			fmt.Printf("Created project %s: %s\n", p.ID, p.Name)
 			return nil
 		case "plan":
 			if len(args) != 3 { return fmt.Errorf("usage: linuxverse lde project plan PROJECT_ID") }
@@ -416,12 +416,12 @@ func runLDE(args []string) error {
 				{Title:"Review efficiency",Description:"Identify resource and operational optimizations.",Capability:lde.CapabilityOptimization},
 			}
 			p, err := store.PlanProject(args[2], tasks); if err != nil { return err }
-			fmt.Printf("Created %d proposed tasks for %s. No code was executed.\\n", len(p.Tasks), p.Name)
+			fmt.Printf("Created %d proposed tasks for %s. No code was executed.\n", len(p.Tasks), p.Name)
 			return nil
 		case "assign":
 			if len(args) != 3 { return fmt.Errorf("usage: linuxverse lde project assign PROJECT_ID") }
 			p, err := store.AssignTasks(args[2]); if err != nil { return err }
-			for _, task := range p.Tasks { fmt.Printf("%-10s %-14s %-16s %s\\n", task.ID, task.Status, task.Assignee, task.Title) }
+			for _, task := range p.Tasks { fmt.Printf("%-10s %-14s %-16s %s\n", task.ID, task.Status, task.Assignee, task.Title) }
 			fmt.Println("Assignments are simulated metadata; no commands or deployments were run.")
 			return nil
 		default:
@@ -430,11 +430,11 @@ func runLDE(args []string) error {
 	case "events":
 		events := store.Events()
 		if len(events) == 0 { fmt.Println("No LDE events recorded."); return nil }
-		for _, event := range events { fmt.Printf("%s  %s  %s\\n", event.CreatedAt.Format(time.RFC3339), event.Type, event.Message) }
+		for _, event := range events { fmt.Printf("%s  %s  %s\n", event.CreatedAt.Format(time.RFC3339), event.Type, event.Message) }
 		return nil
 	case "world":
 		if len(args) != 2 || args[1] != "status" { return fmt.Errorf("usage: linuxverse lde world status") }
-		fmt.Printf("Living Distro Entities world\\nEntities: %d\\nProjects: %d\\nRecent events: %d\\n", len(store.Entities()), len(store.Projects()), len(store.Events()))
+		fmt.Printf("Living Distro Entities world\nEntities: %d\nProjects: %d\nRecent events: %d\n", len(store.Entities()), len(store.Projects()), len(store.Events()))
 		fmt.Println("Autonomy mode: independent planning with permission-gated real-world operations.")
 		return nil
 	default:
