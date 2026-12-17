@@ -18,6 +18,34 @@ type OpenNebula struct {
 
 func (p OpenNebula) Name() string { return "opennebula" }
 
+func (p OpenNebula) Actions() []Action {
+	return []Action{ActionResume, ActionShutdown, ActionReboot}
+}
+
+func (p OpenNebula) Perform(ctx context.Context, action Action, reference string) error {
+	reference = strings.TrimSpace(reference)
+	if reference == "" {
+		return errors.New("OpenNebula VM ID cannot be empty")
+	}
+	var command string
+	switch action {
+	case ActionResume:
+		command = "resume"
+	case ActionShutdown:
+		command = "shutdown"
+	case ActionReboot:
+		command = "reboot"
+	default:
+		return fmt.Errorf("%w: opennebula does not support %q", ErrUnsupportedAction, action)
+	}
+	output, err := p.run(ctx, command, reference)
+	if err != nil {
+		return fmt.Errorf("OpenNebula %s failed: %w", command, err)
+	}
+	_ = output
+	return nil
+}
+
 func (p OpenNebula) binary() string {
 	if strings.TrimSpace(p.Binary) != "" {
 		return p.Binary
