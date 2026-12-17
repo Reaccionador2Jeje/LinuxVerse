@@ -458,7 +458,7 @@ func runLDE(args []string) error {
 			title := fs.String("title", "", "Revised contribution title")
 			body := fs.String("body", "", "Revised contribution content")
 			if err := fs.Parse(args[2:]); err != nil { return err }
-			if fs.NArg()!=1 { return fmt.Errorf("usage: linuxverse lde contribution revise CONTRIBUTION_ID --author ENTITY --title TITLE --body TEXT") }
+			if fs.NArg()!=1 { return fmt.Errorf("usage: linuxverse lde contribution revise --author ENTITY --title TITLE --body TEXT CONTRIBUTION_ID") }
 			item, err := store.ReviseContribution(fs.Arg(0),*author,*title,*body)
 			if err != nil { return err }
 			fmt.Printf("Contribution %s revised and resubmitted.\n",item.ID)
@@ -469,7 +469,7 @@ func runLDE(args []string) error {
 			decision := fs.String("decision", "", "approve, request-changes or reject")
 			comment := fs.String("comment", "", "Review rationale")
 			if err := fs.Parse(args[2:]); err != nil { return err }
-			if fs.NArg()!=1 { return fmt.Errorf("usage: linuxverse lde contribution revise CONTRIBUTION_ID --author ENTITY --title TITLE --body TEXT
+			if fs.NArg()!=1 { return fmt.Errorf("usage: linuxverse lde contribution revise --author ENTITY --title TITLE --body TEXT CONTRIBUTION_ID
   linuxverse lde contribution review CONTRIBUTION_ID --reviewer ENTITY --decision DECISION --comment TEXT") }
 			item, err := store.ReviewContribution(fs.Arg(0),*reviewer,*decision,*comment)
 			if err != nil { return err }
@@ -513,7 +513,7 @@ Usage:
   linuxverse lde project assign PROJECT_ID
   linuxverse lde contribution list [PROJECT_ID]
   linuxverse lde contribution submit --project ID --task TASK_ID --author ENTITY --title TITLE --kind design|patch|test-plan|research --body TEXT
-  linuxverse lde contribution review CONTRIBUTION_ID --reviewer ENTITY --decision approve|request-changes|reject --comment TEXT
+  linuxverse lde contribution review --reviewer ENTITY --decision approve|request-changes|reject --comment TEXT CONTRIBUTION_ID
   linuxverse lde events
   linuxverse lde world status
   linuxverse node info
