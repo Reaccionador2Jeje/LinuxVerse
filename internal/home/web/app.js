@@ -103,6 +103,22 @@ async function performEnvironmentAction(environment, action, button) {
   }
 }
 
+async function loadNodeInventory() {
+  const status = document.querySelector("#node-inventory-status");
+  try {
+    const response = await fetch("https://linuxverse-api.cristopheriguaran-7.workers.dev/api/nodes/stats");
+    if (!response.ok) throw new Error("El registro central no está disponible.");
+    const data = await response.json();
+    document.querySelector("#node-total").textContent = data.total ?? 0;
+    document.querySelector("#node-online").textContent = data.online ?? 0;
+    document.querySelector("#node-incus").textContent = data.provider_nodes?.incus ?? 0;
+    document.querySelector("#node-opennebula").textContent = data.provider_nodes?.opennebula ?? 0;
+    status.textContent = "Datos agregados del registro central · actualizado " + new Date(data.timestamp).toLocaleTimeString();
+  } catch (error) {
+    status.textContent = error.message + " El inventario aparecerá cuando la API esté desplegada.";
+  }
+}
+
 async function loadEnvironments() {
   try {
     const response = await fetch("/api/environments");
@@ -166,3 +182,5 @@ document.querySelectorAll(".nav-link").forEach(link => {
 
 loadEnvironments();
 loadProviderStatus();
+
+loadNodeInventory();
