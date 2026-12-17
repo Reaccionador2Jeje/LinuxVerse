@@ -292,3 +292,7 @@ linuxverse lde contribution review --reviewer debian --decision approve --commen
 ```
 
 Contribution artifacts and reviews are persisted locally. They are not executed or merged automatically. See [contribution and review workflow](docs/lde/CONTRIBUTIONS_AND_REVIEWS.md).
+
+### LDE GitHub export
+
+Accepted contribution artifacts can be exported to a review-only GitHub pull request. See [the export guide](docs/lde/GITHUB_EXPORT.md). Set a fine-grained `GITHUB_TOKEN` scoped to repository contents and pull requests; exported artifacts are Markdown snapshots and are never executed or merged automatically.
