@@ -10,7 +10,7 @@ import (
 )
 
 // Incus adapts an existing local Incus installation to the LinuxVerse provider contract.
-// This first adapter is intentionally read-only: it discovers and inspects instances.
+// The adapter discovers, inspects, and performs the explicitly declared lifecycle actions.
 type Incus struct {
 	Binary string
 }
