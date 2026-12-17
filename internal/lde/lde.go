@@ -296,3 +296,22 @@ func (s *Store) ReviewContribution(id, reviewer, decision, comment string) (Cont
 	if err:=s.saveLocked();err!=nil{return Contribution{},err}
 	return *item,nil
 }
+
+func (s *Store) ReviseContribution(id, author, title, body string) (Contribution,error) {
+	id, author, title, body = strings.TrimSpace(id), strings.ToLower(strings.TrimSpace(author)), strings.TrimSpace(title), strings.TrimSpace(body)
+	if title == "" || body == "" { return Contribution{}, errors.New("revision title and body are required") }
+	if len(body) > maxContributionBytes { return Contribution{}, fmt.Errorf("contribution body exceeds %d bytes",maxContributionBytes) }
+	s.mu.Lock(); defer s.mu.Unlock()
+	for i := range s.data.Contributions {
+		item := &s.data.Contributions[i]
+		if item.ID != id { continue }
+		if item.Author != author { return Contribution{}, errors.New("only the original author may revise a contribution") }
+		if item.Status != "changes_requested" { return Contribution{}, fmt.Errorf("contribution cannot be revised from status %q",item.Status) }
+		item.Title, item.Body, item.Status = title, body, "submitted"
+		item.Reviewer, item.ReviewComment, item.ReviewedAt = "", "", nil
+		s.addEventLocked("contribution.revised", author+" revised contribution "+item.ID)
+		if err := s.saveLocked(); err != nil { return Contribution{}, err }
+		return *item,nil
+	}
+	return Contribution{}, fmt.Errorf("contribution %q not found",id)
+}
