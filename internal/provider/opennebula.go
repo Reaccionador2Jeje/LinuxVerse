@@ -38,11 +38,10 @@ func (p OpenNebula) Perform(ctx context.Context, action Action, reference string
 	default:
 		return fmt.Errorf("%w: opennebula does not support %q", ErrUnsupportedAction, action)
 	}
-	output, err := p.run(ctx, command, reference)
+	_, err := p.run(ctx, command, reference)
 	if err != nil {
 		return fmt.Errorf("OpenNebula %s failed: %w", command, err)
 	}
-	_ = output
 	return nil
 }
 
