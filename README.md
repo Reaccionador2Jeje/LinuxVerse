@@ -193,7 +193,7 @@ linuxverse node connect
 
 The agent exchanges the enrollment secret for a per-node credential and stores it in the user's config directory with owner-only file permissions. It sends a heartbeat every 30 seconds. The API considers a node online when its last heartbeat is less than 90 seconds old.
 
-The public status API exposes aggregate counts only. It does not expose node credentials or host inventory. The enrollment secret is only needed for the first pairing; the saved per-node credential is used for subsequent heartbeats.
+The public status API exposes aggregate node counts and counts of online nodes reporting each installed provider; it does not expose hostnames, operating-system details, node credentials, or individual host records. LinuxVerse Home displays this aggregate inventory when the Worker API is deployed. The enrollment secret is only needed for the first pairing; the saved per-node credential is used for subsequent heartbeats. Each heartbeat reports the host's detected Incus/OpenNebula client availability.
 
 ## CLI reference
 
