@@ -427,6 +427,46 @@ func runLDE(args []string) error {
 		default:
 			return fmt.Errorf("unknown project command %q (available: list, create, plan, assign)", args[1])
 		}
+	case "contribution", "contributions":
+		if len(args) < 2 || args[1] == "list" {
+			projectID := ""
+			if len(args) > 2 { projectID = args[2] }
+			items := store.Contributions(projectID)
+			if len(items) == 0 { fmt.Println("No contributions recorded."); return nil }
+			for _, item := range items {
+				fmt.Printf("%s  %-18s %-14s %-10s %s\\n", item.ID, item.Status, item.Author, item.Kind, item.Title)
+			}
+			return nil
+		}
+		switch args[1] {
+		case "submit":
+			fs := flag.NewFlagSet("lde contribution submit", flag.ContinueOnError)
+			projectID := fs.String("project", "", "Project ID")
+			taskID := fs.String("task", "", "Assigned task ID")
+			author := fs.String("author", "", "Assigned entity ID")
+			title := fs.String("title", "", "Contribution title")
+			kind := fs.String("kind", "design", "Artifact kind: design, patch, test-plan or research")
+			body := fs.String("body", "", "Contribution content (max 64 KiB)")
+			if err := fs.Parse(args[2:]); err != nil { return err }
+			item, err := store.SubmitContribution(*projectID,*taskID,*author,*title,*kind,*body)
+			if err != nil { return err }
+			fmt.Printf("Submitted %s (%s). Awaiting independent review.\\n", item.ID,item.Status)
+			return nil
+		case "review":
+			fs := flag.NewFlagSet("lde contribution review", flag.ContinueOnError)
+			reviewer := fs.String("reviewer", "", "Reviewing entity ID")
+			decision := fs.String("decision", "", "approve, request-changes or reject")
+			comment := fs.String("comment", "", "Review rationale")
+			if err := fs.Parse(args[2:]); err != nil { return err }
+			if fs.NArg()!=1 { return fmt.Errorf("usage: linuxverse lde contribution review CONTRIBUTION_ID --reviewer ENTITY --decision DECISION --comment TEXT") }
+			item, err := store.ReviewContribution(fs.Arg(0),*reviewer,*decision,*comment)
+			if err != nil { return err }
+			fmt.Printf("Contribution %s: %s (reviewed by %s).\\n",item.ID,item.Status,item.Reviewer)
+			fmt.Println("Review is recorded as metadata; no repository was changed and no code was executed.")
+			return nil
+		default:
+			return fmt.Errorf("unknown contribution command %q (available: list, submit, review)",args[1])
+		}
 	case "events":
 		events := store.Events()
 		if len(events) == 0 { fmt.Println("No LDE events recorded."); return nil }
@@ -459,6 +499,9 @@ Usage:
   linuxverse lde project create --name NAME --goal GOAL
   linuxverse lde project plan PROJECT_ID
   linuxverse lde project assign PROJECT_ID
+  linuxverse lde contribution list [PROJECT_ID]
+  linuxverse lde contribution submit --project ID --task TASK_ID --author ENTITY --title TITLE --kind design|patch|test-plan|research --body TEXT
+  linuxverse lde contribution review CONTRIBUTION_ID --reviewer ENTITY --decision approve|request-changes|reject --comment TEXT
   linuxverse lde events
   linuxverse lde world status
   linuxverse node info
