@@ -91,7 +91,10 @@ func (m *Manager) Status(ctx context.Context) []ProviderStatus {
 	result := make([]ProviderStatus, 0, len(m.providers))
 	for _, id := range m.IDs() {
 		item := m.providers[id]
-		status := ProviderStatus{ID: id, Available: false}
+		status := ProviderStatus{ID: id, Available: false, Actions: []Action{}}
+		if capable, ok := item.(LifecycleProvider); ok {
+			status.Actions = append(status.Actions, capable.Actions()...)
+		}
 		if err := item.Available(ctx); err != nil {
 			status.Error = err.Error()
 		} else {
