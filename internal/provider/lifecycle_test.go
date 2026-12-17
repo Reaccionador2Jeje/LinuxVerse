@@ -23,7 +23,7 @@ func TestIncusLifecycleActionsAreDispatchedAsArguments(t *testing.T) {
   printf '%s' '[{"name":"devbox","status":"Stopped","type":"container"}]'
   exit 0
 fi
-printf '%s\\n' "$@" > "$LOG_FILE"`)
+printf '%s\n' "$@" > "$LOG_FILE"`)
 	t.Setenv("LOG_FILE", log)
 
 	manager, err := NewManager(Incus{Binary: binary})
@@ -51,7 +51,7 @@ func TestOpenNebulaLifecycleUsesGracefulActions(t *testing.T) {
   printf '%s' '[{"ID":"42","NAME":"test-vm","STAT":"RUNNING"}]'
   exit 0
 fi
-printf '%s\\n' "$@" > "$LOG_FILE"`)
+printf '%s\n' "$@" > "$LOG_FILE"`)
 	t.Setenv("LOG_FILE", log)
 
 	manager, err := NewManager(OpenNebula{Binary: binary})
