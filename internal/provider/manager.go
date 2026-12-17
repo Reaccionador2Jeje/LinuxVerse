@@ -107,7 +107,8 @@ func (m *Manager) Status(ctx context.Context) []ProviderStatus {
 
 // ProviderStatus is a point-in-time availability check, not a connection claim.
 type ProviderStatus struct {
-	ID        string `json:"id"`
-	Available bool   `json:"available"`
-	Error     string `json:"error,omitempty"`
+	ID        string   `json:"id"`
+	Available bool     `json:"available"`
+	Error     string   `json:"error,omitempty"`
+	Actions   []Action `json:"actions"`
 }
