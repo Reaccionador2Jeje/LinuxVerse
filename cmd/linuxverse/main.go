@@ -463,6 +463,21 @@ func runLDE(args []string) error {
 			if err != nil { return err }
 			fmt.Printf("Contribution %s revised and resubmitted.\n",item.ID)
 			return nil
+		case "export":
+			fs := flag.NewFlagSet("lde contribution export", flag.ContinueOnError)
+			repo := fs.String("repo", "", "GitHub repository in OWNER/NAME format")
+			base := fs.String("base", "main", "Target base branch")
+			if err := fs.Parse(args[2:]); err != nil { return err }
+			if fs.NArg() != 1 { return fmt.Errorf("usage: linuxverse lde contribution export --repo OWNER/NAME [--base BRANCH] CONTRIBUTION_ID") }
+			var selected *lde.Contribution
+			for _, item := range store.Contributions("") { if item.ID == fs.Arg(0) { copy := item; selected = &copy; break } }
+			if selected == nil { return fmt.Errorf("contribution %q not found", fs.Arg(0)) }
+			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second); defer cancel()
+			result, err := lde.ExportAcceptedContribution(ctx, lde.GitHubTokenFromEnvironment(), *repo, *base, *selected)
+			if err != nil { return err }
+			fmt.Printf("Opened PR #%d: %s\nBranch: %s\nArtifact: %s\n", result.PullRequestNumber, result.PullRequestURL, result.Branch, result.Path)
+			fmt.Println("The artifact is awaiting human review; no submitted code was executed or applied.")
+			return nil
 		case "review":
 			fs := flag.NewFlagSet("lde contribution review", flag.ContinueOnError)
 			reviewer := fs.String("reviewer", "", "Reviewing entity ID")
@@ -514,6 +529,7 @@ Usage:
   linuxverse lde contribution revise --author ENTITY --title TITLE --body TEXT CONTRIBUTION_ID
   linuxverse lde contribution submit --project ID --task TASK_ID --author ENTITY --title TITLE --kind design|patch|test-plan|research --body TEXT
   linuxverse lde contribution review --reviewer ENTITY --decision approve|request-changes|reject --comment TEXT CONTRIBUTION_ID
+  linuxverse lde contribution export --repo OWNER/NAME [--base main] CONTRIBUTION_ID
   linuxverse lde events
   linuxverse lde world status
   linuxverse node info
