@@ -469,8 +469,7 @@ func runLDE(args []string) error {
 			decision := fs.String("decision", "", "approve, request-changes or reject")
 			comment := fs.String("comment", "", "Review rationale")
 			if err := fs.Parse(args[2:]); err != nil { return err }
-			if fs.NArg()!=1 { return fmt.Errorf("usage: linuxverse lde contribution revise --author ENTITY --title TITLE --body TEXT CONTRIBUTION_ID
-  linuxverse lde contribution review CONTRIBUTION_ID --reviewer ENTITY --decision DECISION --comment TEXT") }
+			if fs.NArg()!=1 { return fmt.Errorf("usage: linuxverse lde contribution review --reviewer ENTITY --decision DECISION --comment TEXT CONTRIBUTION_ID") }
 			item, err := store.ReviewContribution(fs.Arg(0),*reviewer,*decision,*comment)
 			if err != nil { return err }
 			fmt.Printf("Contribution %s: %s (reviewed by %s).\n",item.ID,item.Status,item.Reviewer)
@@ -512,6 +511,7 @@ Usage:
   linuxverse lde project plan PROJECT_ID
   linuxverse lde project assign PROJECT_ID
   linuxverse lde contribution list [PROJECT_ID]
+  linuxverse lde contribution revise --author ENTITY --title TITLE --body TEXT CONTRIBUTION_ID
   linuxverse lde contribution submit --project ID --task TASK_ID --author ENTITY --title TITLE --kind design|patch|test-plan|research --body TEXT
   linuxverse lde contribution review --reviewer ENTITY --decision approve|request-changes|reject --comment TEXT CONTRIBUTION_ID
   linuxverse lde events
