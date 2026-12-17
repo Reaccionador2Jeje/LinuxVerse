@@ -108,48 +108,6 @@ func runNode(args []string) error {
 	return fmt.Errorf("unknown node subcommand %q (available: info, connect, serve)", args[0])
 }
 
-func runEnvAction(action provider.Action, args []string) error {
-	fs := flag.NewFlagSet("env "+string(action), flag.ContinueOnError)
-	yes := fs.Bool("yes", false, "Confirm an operation that may interrupt the environment")
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	if fs.NArg() != 1 {
-		return fmt.Errorf("usage: linuxverse env %s [--yes] ENVIRONMENT_NAME", action)
-	}
-	switch action {
-	case provider.ActionStop, provider.ActionRestart, provider.ActionShutdown, provider.ActionReboot:
-		if !*yes {
-			return fmt.Errorf("%s may interrupt workloads; repeat with --yes to confirm", action)
-		}
-	}
-	path, err := registry.DefaultPath()
-	if err != nil {
-		return err
-	}
-	store, err := registry.Open(path)
-	if err != nil {
-		return err
-	}
-	manager, err := providerManager()
-	if err != nil {
-		return err
-	}
-	engine, err := core.New(manager, store)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
-	item, err := engine.Perform(ctx, action, fs.Arg(0))
-	if err != nil {
-		return err
-	}
-	fmt.Printf("%s requested for %s (%s/%s).\n", action, item.Name, item.Provider, item.Reference)
-	fmt.Println("The provider accepted the operation; check environment status to confirm its final state.")
-	return nil
-}
-
 func runProviderCapabilities(args []string) error {
 	if len(args) != 1 {
 		return fmt.Errorf("usage: linuxverse provider capabilities PROVIDER")
@@ -187,15 +145,18 @@ func runProvider(args []string) error {
 		defer cancel()
 		fmt.Printf("%-16s %-14s %s\n", "PROVIDER", "STATUS", "DETAIL")
 		for _, status := range manager.Status(ctx) {
+			detail := status.Error
 			if status.Available {
-				fmt.Printf("%-16s %-14s %s\n", status.ID, "AVAILABLE", "CLI detected and responding")
-			} else {
-				fmt.Printf("%-16s %-14s %s\n", status.ID, "UNAVAILABLE", status.Error)
+				detail = "actions: " + strings.Join(actionStrings(status.Actions), ", ")
 			}
+			fmt.Printf("%-16s %-14s %s\n", status.ID, map[bool]string{true:"AVAILABLE", false:"UNAVAILABLE"}[status.Available], detail)
 		}
 		return nil
 	}
-	if args[0] == "capabilities" {\n\t\treturn runProviderCapabilities(args[1:])\n\t}\n\tif args[0] == "inspect" {
+	if args[0] == "capabilities" {
+		return runProviderCapabilities(args[1:])
+	}
+	if args[0] == "inspect" {
 		if len(args) < 3 {
 			return fmt.Errorf("usage: linuxverse provider inspect PROVIDER ENVIRONMENT_ID")
 		}
@@ -212,7 +173,15 @@ func runProvider(args []string) error {
 		fmt.Println(string(data))
 		return nil
 	}
-	return fmt.Errorf("unknown provider subcommand %q (available: list, inspect)", args[0])
+	return fmt.Errorf("unknown provider subcommand %q (available: list, inspect, capabilities)", args[0])
+}
+
+func actionStrings(actions []provider.Action) []string {
+	result := make([]string, len(actions))
+	for i, action := range actions {
+		result[i] = string(action)
+	}
+	return result
 }
 
 func runEnvDiscover(args []string) error {
@@ -267,9 +236,20 @@ func runEnvSync(store *registry.Store, args []string) error {
 	return nil
 }
 
-func runEnv(args []string) error {
-	if len(args) == 0 {
-		return fmt.Errorf("expected env subcommand: list, discover, sync, add, inspect")
+func runEnvAction(action provider.Action, args []string) error {
+	fs := flag.NewFlagSet("env "+string(action), flag.ContinueOnError)
+	yes := fs.Bool("yes", false, "Confirm an operation that may interrupt the environment")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return fmt.Errorf("usage: linuxverse env %s [--yes] ENVIRONMENT_NAME", action)
+	}
+	switch action {
+	case provider.ActionStop, provider.ActionRestart, provider.ActionShutdown, provider.ActionReboot:
+		if !*yes {
+			return fmt.Errorf("%s may interrupt workloads; repeat with --yes to confirm", action)
+		}
 	}
 	path, err := registry.DefaultPath()
 	if err != nil {
@@ -279,12 +259,54 @@ func runEnv(args []string) error {
 	if err != nil {
 		return err
 	}
+	manager, err := providerManager()
+	if err != nil {
+		return err
+	}
+	engine, err := core.New(manager, store)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	item, err := engine.Perform(ctx, action, fs.Arg(0))
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s requested for %s (%s/%s).\n", action, item.Name, item.Provider, item.Reference)
+	fmt.Println("The provider accepted the operation; check environment status to confirm its final state.")
+	return nil
+}
 
+func runEnv(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("expected env subcommand: list, discover, sync, add, inspect, lifecycle actions")
+	}
+	path, err := registry.DefaultPath()
+	if err != nil {
+		return err
+	}
+	store, err := registry.Open(path)
+	if err != nil {
+		return err
+	}
 	switch args[0] {
 	case "discover":
 		return runEnvDiscover(args[1:])
 	case "sync", "import":
 		return runEnvSync(store, args[1:])
+	case "start":
+		return runEnvAction(provider.ActionStart, args[1:])
+	case "stop":
+		return runEnvAction(provider.ActionStop, args[1:])
+	case "restart":
+		return runEnvAction(provider.ActionRestart, args[1:])
+	case "resume":
+		return runEnvAction(provider.ActionResume, args[1:])
+	case "shutdown":
+		return runEnvAction(provider.ActionShutdown, args[1:])
+	case "reboot":
+		return runEnvAction(provider.ActionReboot, args[1:])
 	case "list", "ls":
 		items, err := store.List()
 		if err != nil {
@@ -345,17 +367,24 @@ Usage:
   linuxverse help
   linuxverse home [--addr 127.0.0.1:8787]
   linuxverse provider list
-  linuxverse provider inspect PROVIDER ENVIRONMENT_ID\n  linuxverse provider capabilities PROVIDER
+  linuxverse provider inspect PROVIDER ENVIRONMENT_ID
+  linuxverse provider capabilities PROVIDER
   linuxverse node info
   linuxverse node connect [--api URL] [--enrollment-token TOKEN]
   linuxverse node serve [--addr 127.0.0.1:8789] [--token TOKEN]
   linuxverse env list
   linuxverse env discover [--provider incus|opennebula]
   linuxverse env sync [--provider incus|opennebula]
+  linuxverse env start ENVIRONMENT_NAME
+  linuxverse env stop --yes ENVIRONMENT_NAME
+  linuxverse env restart --yes ENVIRONMENT_NAME
+  linuxverse env resume ENVIRONMENT_NAME
+  linuxverse env shutdown --yes ENVIRONMENT_NAME
+  linuxverse env reboot --yes ENVIRONMENT_NAME
   linuxverse env add --name NAME --provider PROVIDER --reference ID
   linuxverse env inspect NAME
 
-Provider discovery and Verse Node reporting are read-only. The node agent reports host metadata
-and heartbeats; remote command execution and machine lifecycle controls are not implemented yet.
+Provider lifecycle operations are capability-gated. Stop, restart, shutdown, and reboot require --yes.
+No machine deletion or arbitrary remote command execution is exposed.
 `, version)
 }
