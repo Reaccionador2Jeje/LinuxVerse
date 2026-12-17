@@ -108,6 +108,75 @@ func runNode(args []string) error {
 	return fmt.Errorf("unknown node subcommand %q (available: info, connect, serve)", args[0])
 }
 
+func runEnvAction(action provider.Action, args []string) error {
+	fs := flag.NewFlagSet("env "+string(action), flag.ContinueOnError)
+	yes := fs.Bool("yes", false, "Confirm an operation that may interrupt the environment")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 1 {
+		return fmt.Errorf("usage: linuxverse env %s [--yes] ENVIRONMENT_NAME", action)
+	}
+	switch action {
+	case provider.ActionStop, provider.ActionRestart, provider.ActionShutdown, provider.ActionReboot:
+		if !*yes {
+			return fmt.Errorf("%s may interrupt workloads; repeat with --yes to confirm", action)
+		}
+	}
+	path, err := registry.DefaultPath()
+	if err != nil {
+		return err
+	}
+	store, err := registry.Open(path)
+	if err != nil {
+		return err
+	}
+	manager, err := providerManager()
+	if err != nil {
+		return err
+	}
+	engine, err := core.New(manager, store)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	item, err := engine.Perform(ctx, action, fs.Arg(0))
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s requested for %s (%s/%s).\n", action, item.Name, item.Provider, item.Reference)
+	fmt.Println("The provider accepted the operation; check environment status to confirm its final state.")
+	return nil
+}
+
+func runProviderCapabilities(args []string) error {
+	if len(args) != 1 {
+		return fmt.Errorf("usage: linuxverse provider capabilities PROVIDER")
+	}
+	manager, err := providerManager()
+	if err != nil {
+		return err
+	}
+	caps, err := manager.Capabilities(args[0])
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Provider: %s\nActions:  ", caps.Provider)
+	if len(caps.Actions) == 0 {
+		fmt.Println("read-only")
+		return nil
+	}
+	for i, action := range caps.Actions {
+		if i > 0 {
+			fmt.Print(", ")
+		}
+		fmt.Print(action)
+	}
+	fmt.Println()
+	return nil
+}
+
 func runProvider(args []string) error {
 	manager, err := providerManager()
 	if err != nil {
@@ -126,7 +195,7 @@ func runProvider(args []string) error {
 		}
 		return nil
 	}
-	if args[0] == "inspect" {
+	if args[0] == "capabilities" {\n\t\treturn runProviderCapabilities(args[1:])\n\t}\n\tif args[0] == "inspect" {
 		if len(args) < 3 {
 			return fmt.Errorf("usage: linuxverse provider inspect PROVIDER ENVIRONMENT_ID")
 		}
@@ -276,7 +345,7 @@ Usage:
   linuxverse help
   linuxverse home [--addr 127.0.0.1:8787]
   linuxverse provider list
-  linuxverse provider inspect PROVIDER ENVIRONMENT_ID
+  linuxverse provider inspect PROVIDER ENVIRONMENT_ID\n  linuxverse provider capabilities PROVIDER
   linuxverse node info
   linuxverse node connect [--api URL] [--enrollment-token TOKEN]
   linuxverse node serve [--addr 127.0.0.1:8789] [--token TOKEN]
