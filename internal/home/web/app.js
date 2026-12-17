@@ -6,6 +6,8 @@ const errorBox = document.querySelector("#form-error");
 const saveButton = document.querySelector("#save-button");
 const toast = document.querySelector("#toast");
 const providerStatus = document.querySelector("#provider-status");
+let providerActions = {};
+let environmentItems = [];
 
 function showToast(message) {
   toast.textContent = message;
@@ -26,12 +28,20 @@ function renderEnvironments(items) {
     document.querySelector("#empty-add").addEventListener("click", openDialog);
     return;
   }
-  list.innerHTML = items.map(item => `
+  const labels = {start:"Iniciar",stop:"Detener",restart:"Reiniciar",resume:"Reanudar",shutdown:"Apagar",reboot:"Reiniciar"};
+  list.innerHTML = items.map(item => {
+    const actions = providerActions[item.provider] || [];
+    const buttons = actions.map(action => `<button class="env-action ${["stop","restart","shutdown","reboot"].includes(action) ? "env-action-confirm" : ""}" data-environment="${escapeHTML(item.name)}" data-action="${action}">${labels[action] || action}</button>`).join("");
+    return `
     <article class="env-card">
       <div class="env-icon">🐧</div>
       <div class="env-info"><h3>${escapeHTML(item.name)}</h3><p>${escapeHTML(item.provider)} · ${escapeHTML(item.reference)}</p></div>
-      <span class="env-tag">Registrado</span>
-    </article>`).join("");
+      <div class="env-controls">${buttons || '<span class="env-tag">Solo lectura</span>'}</div>
+    </article>`;
+  }).join("");
+  list.querySelectorAll(".env-action").forEach(button => {
+    button.addEventListener("click", () => performEnvironmentAction(button.dataset.environment, button.dataset.action, button));
+  });
 }
 
 async function loadProviderStatus() {
@@ -59,6 +69,29 @@ async function syncProvider(provider, button) {
     const result = await response.json();
     await loadEnvironments();
     showToast(`${provider}: ${result.imported} importados, ${result.skipped} ya registrados.`);
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    button.disabled = false;
+    button.textContent = original;
+  }
+}
+
+async function performEnvironmentAction(environment, action, button) {
+  const needsConfirmation = ["stop","restart","shutdown","reboot"].includes(action);
+  if (needsConfirmation && !window.confirm(`¿Confirmas la acción "${action}" sobre "${environment}"? Puede interrumpir tareas en ejecución.`)) return;
+  const original = button.textContent;
+  button.disabled = true;
+  button.textContent = "Enviando…";
+  try {
+    const response = await fetch("/api/environments/action", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({environment, action, confirm: needsConfirmation})
+    });
+    if (!response.ok) throw new Error(await response.text() || "No se pudo ejecutar la acción.");
+    const result = await response.json();
+    showToast(`Solicitud ${result.action} aceptada para ${result.environment}. Comprueba su estado en el proveedor.`);
   } catch (error) {
     showToast(error.message);
   } finally {
