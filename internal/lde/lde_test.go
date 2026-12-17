@@ -45,7 +45,7 @@ func TestContributionReviewWorkflow(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	item, err := s.SubmitContribution(p.ID,p.Tasks[0].ID,p.Tasks[0].Assignee,"API proposal","design","A reviewed API design artifact.")
 	if err != nil { t.Fatal(err) }
-	if _, err := s.ReviewContribution(item.ID,item.Author,"debian","approve","Looks good"); err == nil { t.Fatal("author must not review own contribution") }
+	if _, err := s.ReviewContribution(item.ID,item.Author,"approve","Looks good"); err == nil { t.Fatal("author must not review own contribution") }
 	reviewer := "debian"
 	if item.Author == reviewer { reviewer = "ubuntu" }
 	reviewed, err := s.ReviewContribution(item.ID,reviewer,"approve","Meets the project requirements.")
