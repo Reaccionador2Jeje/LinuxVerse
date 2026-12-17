@@ -13,6 +13,7 @@ import (
 
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/core"
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/home"
+	"github.com/Reaccionador2Jeje/LinuxVerse/internal/lde"
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/nodeagent"
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/provider"
 	"github.com/Reaccionador2Jeje/LinuxVerse/internal/registry"
@@ -47,6 +48,8 @@ func run(args []string) error {
 		return runProvider(args[1:])
 	case "node":
 		return runNode(args[1:])
+	case "lde":
+		return runLDE(args[1:])
 	default:
 		return fmt.Errorf("unknown command %q (run 'linuxverse help')", args[0])
 	}
@@ -358,6 +361,87 @@ func runEnv(args []string) error {
 	}
 }
 
+func runLDE(args []string) error {
+	if len(args) == 0 {
+		return fmt.Errorf("usage: linuxverse lde entity|project|events|world")
+	}
+	path, err := lde.DefaultPath()
+	if err != nil { return err }
+	store, err := lde.Open(path)
+	if err != nil { return err }
+
+	switch args[0] {
+	case "entity", "entities":
+		if len(args) < 2 || args[1] == "list" {
+			entities := store.Entities()
+			fmt.Printf("%-12s %-18s %-12s %s\\n", "ID", "NAME", "FAMILY", "CAPABILITIES")
+			for _, e := range entities {
+				caps := make([]string, len(e.Capabilities))
+				for i, cap := range e.Capabilities { caps[i] = string(cap) }
+				fmt.Printf("%-12s %-18s %-12s %s\\n", e.ID, e.Name, e.Family, strings.Join(caps, ", "))
+			}
+			return nil
+		}
+		if args[1] == "inspect" && len(args) == 3 {
+			entity, err := store.Entity(args[2]); if err != nil { return err }
+			data, err := json.MarshalIndent(entity, "", "  "); if err != nil { return err }
+			fmt.Println(string(data)); return nil
+		}
+		return fmt.Errorf("usage: linuxverse lde entity list | inspect ENTITY_ID")
+	case "project", "projects":
+		if len(args) < 2 || args[1] == "list" {
+			projects := store.Projects()
+			if len(projects) == 0 { fmt.Println("No collaborative projects."); return nil }
+			for _, p := range projects {
+				fmt.Printf("%s  %-12s  %s  (%d tasks)\\n", p.ID, p.Status, p.Name, len(p.Tasks))
+			}
+			return nil
+		}
+		switch args[1] {
+		case "create":
+			fs := flag.NewFlagSet("lde project create", flag.ContinueOnError)
+			name := fs.String("name", "", "Project name")
+			goal := fs.String("goal", "", "Project goal")
+			if err := fs.Parse(args[2:]); err != nil { return err }
+			p, err := store.CreateProject(*name, *goal); if err != nil { return err }
+			fmt.Printf("Created project %s: %s\\n", p.ID, p.Name)
+			return nil
+		case "plan":
+			if len(args) != 3 { return fmt.Errorf("usage: linuxverse lde project plan PROJECT_ID") }
+			tasks := []lde.Task{
+				{Title:"Research architecture",Description:"Compare suitable open technologies and document trade-offs.",Capability:lde.CapabilityResearch},
+				{Title:"Design service contract",Description:"Define service boundaries, interfaces and data contracts.",Capability:lde.CapabilityDesign},
+				{Title:"Develop service components",Description:"Prepare implementation tasks and code contributions for review.",Capability:lde.CapabilityDevelopment},
+				{Title:"Validate integration",Description:"Prepare compatibility and integration test coverage.",Capability:lde.CapabilityTesting},
+				{Title:"Review efficiency",Description:"Identify resource and operational optimizations.",Capability:lde.CapabilityOptimization},
+			}
+			p, err := store.PlanProject(args[2], tasks); if err != nil { return err }
+			fmt.Printf("Created %d proposed tasks for %s. No code was executed.\\n", len(p.Tasks), p.Name)
+			return nil
+		case "assign":
+			if len(args) != 3 { return fmt.Errorf("usage: linuxverse lde project assign PROJECT_ID") }
+			p, err := store.AssignTasks(args[2]); if err != nil { return err }
+			for _, task := range p.Tasks { fmt.Printf("%-10s %-14s %-16s %s\\n", task.ID, task.Status, task.Assignee, task.Title) }
+			fmt.Println("Assignments are simulated metadata; no commands or deployments were run.")
+			return nil
+		default:
+			return fmt.Errorf("unknown project command %q (available: list, create, plan, assign)", args[1])
+		}
+	case "events":
+		events := store.Events()
+		if len(events) == 0 { fmt.Println("No LDE events recorded."); return nil }
+		for _, event := range events { fmt.Printf("%s  %s  %s\\n", event.CreatedAt.Format(time.RFC3339), event.Type, event.Message) }
+		return nil
+	case "world":
+		if len(args) != 2 || args[1] != "status" { return fmt.Errorf("usage: linuxverse lde world status") }
+		fmt.Printf("Living Distro Entities world\\nEntities: %d\\nProjects: %d\\nRecent events: %d\\n", len(store.Entities()), len(store.Projects()), len(store.Events()))
+		fmt.Println("Autonomy mode: independent planning with permission-gated real-world operations.")
+		return nil
+	default:
+		return fmt.Errorf("unknown lde command %q", args[0])
+	}
+}
+
 func printHelp() {
 	fmt.Printf(`LinuxVerse %s
 An interconnected Linux execution ecosystem.
@@ -369,6 +453,14 @@ Usage:
   linuxverse provider list
   linuxverse provider inspect PROVIDER ENVIRONMENT_ID
   linuxverse provider capabilities PROVIDER
+  linuxverse lde entity list
+  linuxverse lde entity inspect ENTITY_ID
+  linuxverse lde project list
+  linuxverse lde project create --name NAME --goal GOAL
+  linuxverse lde project plan PROJECT_ID
+  linuxverse lde project assign PROJECT_ID
+  linuxverse lde events
+  linuxverse lde world status
   linuxverse node info
   linuxverse node connect [--api URL] [--enrollment-token TOKEN]
   linuxverse node serve [--addr 127.0.0.1:8789] [--token TOKEN]
