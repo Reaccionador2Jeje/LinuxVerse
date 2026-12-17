@@ -37,3 +37,43 @@ func TestSyncImportsAndIsIdempotent(t *testing.T) {
 	if err != nil || len(items) != 1 { t.Fatalf("registry = %#v, %v", items, err) }
 	if items[0].Metadata["type"] != "container" { t.Fatalf("metadata not preserved: %#v", items[0].Metadata) }
 }
+
+type fakeLifecycleProvider struct {
+	fakeProvider
+	performed provider.Action
+}
+
+func (p *fakeLifecycleProvider) Actions() []provider.Action {
+	return []provider.Action{provider.ActionStart, provider.ActionStop}
+}
+
+func (p *fakeLifecycleProvider) Perform(_ context.Context, action provider.Action, _ string) error {
+	p.performed = action
+	return nil
+}
+
+func TestPerformRequiresRegisteredEnvironmentAndDispatchesAction(t *testing.T) {
+	base := fakeProvider{id:"incus", items:[]provider.Environment{{ID:"dev-1", Name:"dev"}}}
+	adapter := &fakeLifecycleProvider{fakeProvider:base}
+	manager, err := provider.NewManager(adapter)
+	if err != nil { t.Fatal(err) }
+	store, err := registry.Open(t.TempDir()+"/registry.json")
+	if err != nil { t.Fatal(err) }
+	engine, err := New(manager, store)
+	if err != nil { t.Fatal(err) }
+
+	if _, err := engine.Perform(context.Background(), provider.ActionStart, "not-registered"); err == nil {
+		t.Fatal("expected unregistered environment to be rejected")
+	}
+	if err := store.Add(registry.Environment{Name:"dev", Provider:"incus", Reference:"dev-1"}); err != nil {
+		t.Fatal(err)
+	}
+	item, err := engine.Perform(context.Background(), provider.ActionStart, "dev")
+	if err != nil { t.Fatal(err) }
+	if item.Reference != "dev-1" || adapter.performed != provider.ActionStart {
+		t.Fatalf("operation result = %#v, action = %q", item, adapter.performed)
+	}
+	if _, err := engine.Perform(context.Background(), provider.ActionReboot, "dev"); err == nil {
+		t.Fatal("expected undeclared action to be rejected")
+	}
+}
