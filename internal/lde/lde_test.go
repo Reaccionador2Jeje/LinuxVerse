@@ -65,3 +65,16 @@ func TestContributionRequiresAssignedAuthorAndBoundedBody(t *testing.T) {
 	if err != nil { t.Fatal(err) }
 	if _, err := s.SubmitContribution(p.ID,p.Tasks[0].ID,"arch","Notes","research","Not assigned"); err == nil { t.Fatal("expected assignment validation") }
 }
+
+func TestContributionCanBeRevisedAfterFeedback(t *testing.T) {
+	s,err:=Open(filepath.Join(t.TempDir(),"lde.json"));if err!=nil{t.Fatal(err)}
+	p,err:=s.CreateProject("Revision","Revision workflow");if err!=nil{t.Fatal(err)}
+	p,err=s.PlanProject(p.ID,[]Task{{Title:"Design API",Description:"Prepare API design",Capability:CapabilityDesign}});if err!=nil{t.Fatal(err)}
+	p,err=s.AssignTasks(p.ID);if err!=nil{t.Fatal(err)}
+	author:=p.Tasks[0].Assignee
+	item,err:=s.SubmitContribution(p.ID,p.Tasks[0].ID,author,"Draft","design","Initial proposal");if err!=nil{t.Fatal(err)}
+	reviewer:="ubuntu";if reviewer==author{reviewer="fedora"}
+	item,err=s.ReviewContribution(item.ID,reviewer,"request-changes","Please clarify error responses");if err!=nil{t.Fatal(err)}
+	item,err=s.ReviseContribution(item.ID,author,"Revised draft","Updated proposal with error response details");if err!=nil{t.Fatal(err)}
+	if item.Status!="submitted" || item.Reviewer!="" {t.Fatalf("revision did not reset review state: %+v",item)}
+}
