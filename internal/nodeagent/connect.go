@@ -82,7 +82,15 @@ func Connect(ctx context.Context, apiURL, enrollmentToken string) error {
 }
 
 func sendHeartbeat(ctx context.Context, client *http.Client, creds credentials) error {
-	body, _ := json.Marshal(map[string]string{"node_id": creds.NodeID, "agent_version": AgentVersion})
+	info := Inspect()
+	body, _ := json.Marshal(map[string]any{
+		"node_id": creds.NodeID,
+		"agent_version": AgentVersion,
+		"hostname": info.Hostname,
+		"os": info.OS,
+		"architecture": info.Arch,
+		"providers": info.Providers,
+	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, creds.APIURL+"/api/nodes/heartbeat", bytes.NewReader(body))
 	if err != nil { return err }
 	req.Header.Set("Content-Type", "application/json")
