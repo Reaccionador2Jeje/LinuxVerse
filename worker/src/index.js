@@ -27,11 +27,23 @@ export class NodeRegistry {
     if (request.method === "GET" && url.pathname === "/stats") {
       const rows = await this.ctx.storage.list({ prefix: "node:" });
       let online = 0;
+      const providerNodes = {};
       const now = Date.now();
       for (const node of rows.values()) {
-        if (now - node.last_seen < 90000) online++;
+        if (now - node.last_seen < 90000) {
+          online++;
+          for (const capability of (Array.isArray(node.providers) ? node.providers : [])) {
+            if (capability && capability.available === true && typeof capability.id === "string") {
+              providerNodes[capability.id] = (providerNodes[capability.id] || 0) + 1;
+            }
+          }
+        }
       }
-      return json({ total: rows.size, online, offline: rows.size - online, timestamp: new Date(now).toISOString() });
+      return json({
+        total: rows.size, online, offline: rows.size - online,
+        provider_nodes: providerNodes,
+        timestamp: new Date(now).toISOString()
+      });
     }
 
     if (request.method === "POST" && url.pathname === "/enroll") {
@@ -61,6 +73,15 @@ export class NodeRegistry {
       }
       node.last_seen = Date.now();
       if (typeof body.agent_version === "string") node.agent_version = body.agent_version.slice(0, 32);
+      if (typeof body.hostname === "string") node.hostname = body.hostname.slice(0, 128);
+      if (typeof body.os === "string") node.os = body.os.slice(0, 160);
+      if (typeof body.architecture === "string") node.architecture = body.architecture.slice(0, 64);
+      if (Array.isArray(body.providers)) {
+        node.providers = body.providers
+          .filter(item => item && typeof item.id === "string" && typeof item.available === "boolean")
+          .slice(0, 16)
+          .map(item => ({ id: item.id.slice(0, 48), available: item.available }));
+      }
       await this.ctx.storage.put(key, node);
       return json({ node_id: node.id, status: "online", timestamp: new Date(node.last_seen).toISOString() });
     }
