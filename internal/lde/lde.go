@@ -56,10 +56,26 @@ type Project struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
+type Contribution struct {
+	ID string `json:"id"`
+	ProjectID string `json:"project_id"`
+	TaskID string `json:"task_id"`
+	Author string `json:"author"`
+	Title string `json:"title"`
+	Kind string `json:"kind"`
+	Body string `json:"body"`
+	Status string `json:"status"`
+	Reviewer string `json:"reviewer,omitempty"`
+	ReviewComment string `json:"review_comment,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	ReviewedAt *time.Time `json:"reviewed_at,omitempty"`
+}
+
 type state struct {
 	SchemaVersion int `json:"schema_version"`
 	Entities []Entity `json:"entities"`
 	Projects []Project `json:"projects"`
+	Contributions []Contribution `json:"contributions,omitempty"`
 	Events []Event `json:"events"`
 }
 
@@ -216,3 +232,67 @@ func (s *Store) addEventLocked(kind,message string) {
 func hasCapability(e Entity,c Capability) bool { for _,v:=range e.Capabilities {if v==c{return true}};return false }
 func validCapability(c Capability) bool { switch c {case CapabilityResearch,CapabilityDesign,CapabilityDevelopment,CapabilityTesting,CapabilityOptimization:return true};return false }
 func newID(prefix string)(string,error){b:=make([]byte,6);if _,err:=rand.Read(b);err!=nil{return "",err};return prefix+"-"+hex.EncodeToString(b),nil}
+
+const maxContributionBytes = 64 * 1024
+
+// SubmitContribution stores a technical artifact for review. It never applies patches to a repository.
+func (s *Store) SubmitContribution(projectID, taskID, author, title, kind, body string) (Contribution, error) {
+	projectID, taskID, author = strings.TrimSpace(projectID), strings.TrimSpace(taskID), strings.ToLower(strings.TrimSpace(author))
+	title, kind, body = strings.TrimSpace(title), strings.ToLower(strings.TrimSpace(kind)), strings.TrimSpace(body)
+	if projectID == "" || taskID == "" || author == "" || title == "" || body == "" {
+		return Contribution{}, errors.New("project, task, author, title and contribution body are required")
+	}
+	if len(body) > maxContributionBytes { return Contribution{}, fmt.Errorf("contribution body exceeds %d bytes", maxContributionBytes) }
+	switch kind { case "design", "patch", "test-plan", "research": default: return Contribution{}, fmt.Errorf("unsupported contribution kind %q (use design, patch, test-plan or research)", kind) }
+	s.mu.Lock(); defer s.mu.Unlock()
+	var entity *Entity
+	for i := range s.data.Entities { if strings.EqualFold(s.data.Entities[i].ID, author) { entity = &s.data.Entities[i]; break } }
+	if entity == nil { return Contribution{}, fmt.Errorf("author entity %q not found", author) }
+	var project *Project
+	for i := range s.data.Projects { if s.data.Projects[i].ID == projectID { project = &s.data.Projects[i]; break } }
+	if project == nil { return Contribution{}, fmt.Errorf("project %q not found", projectID) }
+	var task *Task
+	for i := range project.Tasks { if project.Tasks[i].ID == taskID { task = &project.Tasks[i]; break } }
+	if task == nil { return Contribution{}, fmt.Errorf("task %q not found in project", taskID) }
+	if task.Assignee != author { return Contribution{}, fmt.Errorf("entity %q is not assigned to task %q", author, taskID) }
+	id, err := newID("con"); if err != nil { return Contribution{}, err }
+	now := time.Now().UTC()
+	item := Contribution{ID:id,ProjectID:projectID,TaskID:taskID,Author:author,Title:title,Kind:kind,Body:body,Status:"submitted",CreatedAt:now}
+	s.data.Contributions = append(s.data.Contributions,item)
+	task.Status = "in_review"
+	project.UpdatedAt = now
+	s.addEventLocked("contribution.submitted", entity.Name+" submitted "+title+" for review")
+	if err := s.saveLocked(); err != nil { return Contribution{}, err }
+	return item,nil
+}
+
+func (s *Store) Contributions(projectID string) []Contribution {
+	s.mu.Lock(); defer s.mu.Unlock()
+	out := make([]Contribution,0,len(s.data.Contributions))
+	for _, item := range s.data.Contributions { if projectID == "" || item.ProjectID == projectID { out = append(out,item) } }
+	sort.Slice(out,func(i,j int)bool{return out[i].CreatedAt.Before(out[j].CreatedAt)})
+	return out
+}
+
+// ReviewContribution records an independent entity review. Approval is metadata only; it does not merge or execute the artifact.
+func (s *Store) ReviewContribution(id, reviewer, decision, comment string) (Contribution,error) {
+	id, reviewer, decision, comment = strings.TrimSpace(id), strings.ToLower(strings.TrimSpace(reviewer)), strings.ToLower(strings.TrimSpace(decision)), strings.TrimSpace(comment)
+	if reviewer == "" { return Contribution{}, errors.New("reviewer entity is required") }
+	if decision != "approve" && decision != "request-changes" && decision != "reject" { return Contribution{}, errors.New("decision must be approve, request-changes or reject") }
+	if comment == "" { return Contribution{}, errors.New("review comment is required") }
+	s.mu.Lock(); defer s.mu.Unlock()
+	var reviewerEntity *Entity
+	for i := range s.data.Entities { if strings.EqualFold(s.data.Entities[i].ID,reviewer) { reviewerEntity=&s.data.Entities[i]; break } }
+	if reviewerEntity == nil { return Contribution{}, fmt.Errorf("reviewer entity %q not found",reviewer) }
+	var item *Contribution
+	for i := range s.data.Contributions { if s.data.Contributions[i].ID == id { item=&s.data.Contributions[i]; break } }
+	if item == nil { return Contribution{}, fmt.Errorf("contribution %q not found",id) }
+	if item.Author == reviewer { return Contribution{}, errors.New("an entity cannot review its own contribution") }
+	if item.Status != "submitted" && item.Status != "changes_requested" { return Contribution{}, fmt.Errorf("contribution cannot be reviewed from status %q",item.Status) }
+	now := time.Now().UTC()
+	item.Reviewer, item.ReviewComment, item.ReviewedAt = reviewer, comment, &now
+	switch decision { case "approve": item.Status="accepted"; case "request-changes": item.Status="changes_requested"; case "reject": item.Status="rejected" }
+	s.addEventLocked("contribution.reviewed", reviewerEntity.Name+" reviewed contribution "+item.ID+": "+item.Status)
+	if err:=s.saveLocked();err!=nil{return Contribution{},err}
+	return *item,nil
+}
