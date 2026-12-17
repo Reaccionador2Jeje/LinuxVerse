@@ -50,6 +50,27 @@ func (e *Engine) Environments() ([]registry.Environment, error) {
 	return e.registry.List()
 }
 
+// Perform resolves a local registry name/ID and delegates a declared lifecycle action.
+func (e *Engine) Perform(ctx context.Context, action provider.Action, environmentName string) (registry.Environment, error) {
+	environmentName = strings.TrimSpace(environmentName)
+	if environmentName == "" {
+		return registry.Environment{}, errors.New("environment name or ID is required")
+	}
+	items, err := e.registry.List()
+	if err != nil {
+		return registry.Environment{}, err
+	}
+	for _, item := range items {
+		if strings.EqualFold(item.Name, environmentName) || item.ID == environmentName {
+			if err := e.providers.Perform(ctx, item.Provider, action, item.Reference); err != nil {
+				return item, err
+			}
+			return item, nil
+		}
+	}
+	return registry.Environment{}, fmt.Errorf("environment %q is not registered locally; run 'linuxverse env sync' first", environmentName)
+}
+
 // Sync imports provider-owned environment references into the local registry.
 // It is idempotent for a provider/reference pair and never changes provider state.
 func (e *Engine) Sync(ctx context.Context, providerID string) (SyncResult, error) {
