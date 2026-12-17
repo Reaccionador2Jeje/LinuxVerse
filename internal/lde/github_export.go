@@ -47,7 +47,7 @@ func ExportAcceptedContribution(ctx context.Context, token, repository, baseBran
 	branch := "lde/contribution-" + item.ID
 	path := "docs/lde/exports/" + item.ID + ".md"
 	body := renderContributionArtifact(item)
-	client := &githubClient{token: token, http: &http.Client{Timeout: 20 * time.Second}}
+	client := &githubClient{token: token, http: &http.Client{Timeout: 20 * time.Second}, baseURL: "https://api.github.com"}
 
 	var ref struct { Object struct { SHA string `json:"sha"` } `json:"object"` }
 	if err := client.do(ctx, http.MethodGet, "/repos/"+repository+"/git/ref/heads/"+url.PathEscape(baseBranch), nil, &ref); err != nil {
@@ -88,7 +88,7 @@ func renderContributionArtifact(item Contribution) string {
 		item.CreatedAt.UTC().Format(time.RFC3339), item.Reviewer, item.ReviewComment, item.Body)
 }
 
-type githubClient struct { token string; http *http.Client }
+type githubClient struct { token string; http *http.Client; baseURL string }
 
 func (c *githubClient) do(ctx context.Context, method, path string, input any, output any) error {
 	var payload io.Reader
@@ -96,7 +96,7 @@ func (c *githubClient) do(ctx context.Context, method, path string, input any, o
 		raw, err := json.Marshal(input); if err != nil { return err }
 		payload = bytes.NewReader(raw)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, "https://api.github.com"+path, payload)
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(c.baseURL, "/")+path, payload)
 	if err != nil { return err }
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("Authorization", "Bearer "+c.token)
