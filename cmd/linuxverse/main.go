@@ -452,13 +452,25 @@ func runLDE(args []string) error {
 			if err != nil { return err }
 			fmt.Printf("Submitted %s (%s). Awaiting independent review.\n", item.ID,item.Status)
 			return nil
+		case "revise":
+			fs := flag.NewFlagSet("lde contribution revise", flag.ContinueOnError)
+			author := fs.String("author", "", "Original author entity ID")
+			title := fs.String("title", "", "Revised contribution title")
+			body := fs.String("body", "", "Revised contribution content")
+			if err := fs.Parse(args[2:]); err != nil { return err }
+			if fs.NArg()!=1 { return fmt.Errorf("usage: linuxverse lde contribution revise CONTRIBUTION_ID --author ENTITY --title TITLE --body TEXT") }
+			item, err := store.ReviseContribution(fs.Arg(0),*author,*title,*body)
+			if err != nil { return err }
+			fmt.Printf("Contribution %s revised and resubmitted.\n",item.ID)
+			return nil
 		case "review":
 			fs := flag.NewFlagSet("lde contribution review", flag.ContinueOnError)
 			reviewer := fs.String("reviewer", "", "Reviewing entity ID")
 			decision := fs.String("decision", "", "approve, request-changes or reject")
 			comment := fs.String("comment", "", "Review rationale")
 			if err := fs.Parse(args[2:]); err != nil { return err }
-			if fs.NArg()!=1 { return fmt.Errorf("usage: linuxverse lde contribution review CONTRIBUTION_ID --reviewer ENTITY --decision DECISION --comment TEXT") }
+			if fs.NArg()!=1 { return fmt.Errorf("usage: linuxverse lde contribution revise CONTRIBUTION_ID --author ENTITY --title TITLE --body TEXT
+  linuxverse lde contribution review CONTRIBUTION_ID --reviewer ENTITY --decision DECISION --comment TEXT") }
 			item, err := store.ReviewContribution(fs.Arg(0),*reviewer,*decision,*comment)
 			if err != nil { return err }
 			fmt.Printf("Contribution %s: %s (reviewed by %s).\n",item.ID,item.Status,item.Reviewer)
